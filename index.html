@@ -11,12 +11,6 @@
     .mono { font-family: 'JetBrains Mono', monospace; }
     .ip-row:hover, .estoque-row:hover { background: #1a2332; cursor: pointer; }
     .tab-btn.active { border-bottom: 2px solid #238636; color: white; }
-    .status-livre { color: #4ade80; }
-    .status-terminal { color: #79c0ff; }
-    .status-servidor { color: #f87171; }
-    .status-em-uso { color: #d29922; }
-    .status-reservado { color: #a78bfa; }
-    .status-inativo { color: #9ca3af; }
     ::-webkit-scrollbar { width: 8px; }
     ::-webkit-scrollbar-track { background: #0d1117; }
     ::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 4px; }
@@ -59,30 +53,13 @@
 
     <!-- O Mapa de IPs -->
     <div id="view-ips" class="flex-1 overflow-auto flex flex-col view-section">
-      <div class="px-6 py-3 bg-[#0d1117] border-b border-[#30363d] flex gap-4 text-xs font-medium uppercase tracking-wider flex-shrink-0">
-        <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#4ade80]"></div> Livres: <span id="count-livre">254</span></div>
-        <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#d29922]"></div> Em Uso: <span id="count-em-uso">0</span></div>
-        <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#79c0ff]"></div> Terminais: <span id="count-terminal">0</span></div>
-        <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#f87171]"></div> Servidores: <span id="count-servidor">0</span></div>
-        <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#a78bfa]"></div> Reservados: <span id="count-reservado">0</span></div>
-        <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#9ca3af]"></div> Inativos: <span id="count-inativo">0</span></div>
+      <div id="ip-status-chips" class="px-6 py-3 bg-[#0d1117] border-b border-[#30363d] flex flex-wrap gap-2 text-xs flex-shrink-0">
       </div>
       
       <div class="px-6 py-3 bg-[#161b22] border-b border-[#30363d] flex items-center gap-4 flex-shrink-0">
         <div class="relative flex-1 max-w-md">
           <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
           <input id="search-ip" type="text" oninput="renderizarIps()" placeholder="Buscar IP, usuário, local..." class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-[#238636]">
-        </div>
-        <div>
-          <select id="filter-ip-status" onchange="renderizarIps()" class="bg-[#0d1117] border border-[#30363d] rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
-            <option value="all">Todos os Status</option>
-            <option value="livre">Livres</option>
-            <option value="em_uso">Em uso</option>
-            <option value="terminal">Terminais</option>
-            <option value="servidor">Servidores</option>
-            <option value="reservado">Reservados</option>
-            <option value="inativo">Inativos</option>
-          </select>
         </div>
       </div>
 
@@ -216,14 +193,7 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Status</label>
-          <select id="modal-status" onchange="processarCamposModalIp()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
-            <option value="livre">Livre</option>
-            <option value="em_uso">Em uso</option>
-            <option value="servidor">Servidor</option>
-            <option value="inativo">Inativo</option>
-            <option value="terminal">Terminal</option>
-            <option value="reservado">Reservado</option>
-          </select>
+          <select id="modal-status" onchange="processarCamposModalIp()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
         </div>
         <div id="field-usuario" class="hidden">
           <label class="block text-xs text-gray-400 mb-1">Usuário / Responsável</label>
@@ -312,14 +282,7 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Tipo de Equipamento</label>
-          <select id="estoque-tipo" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
-            <option value="Terminal">Terminal</option>
-            <option value="Switch">Switch</option>
-            <option value="Roteador">Roteador</option>
-            <option value="Servidor">Servidor</option>
-            <option value="Impressora">Impressora</option>
-            <option value="Outros">Outros</option>
-          </select>
+          <select id="estoque-tipo" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Modelo</label>
@@ -353,14 +316,67 @@
   </div>
 
   <script>
+    const TIPOS_ESTOQUE = [
+      'Servidor',
+      'Switch',
+      'Roteador',
+      'Coletor de Dados',
+      'Terminal',
+      'Notebook',
+      'DVR',
+      'PC',
+      'Catraca',
+      'Relógio de Ponto',
+      'Impressora Simpress',
+      'Impressora Própria',
+      'Impressora Zebra',
+      'Impressora Híbrida',
+      'NVR',
+      'Teclado',
+      'Mouse',
+      'Kit Teclado e Mouse sem Fio',
+      'Filtro de Linha',
+      'Outros'
+    ];
+
+    const STATUS_IPS = [
+      { valor: 'livre', rotulo: 'Livre', cor: '#4ade80' },
+      { valor: 'servidor', rotulo: 'Servidor', cor: '#f87171' },
+      { valor: 'switch', rotulo: 'Switch', cor: '#22d3ee' },
+      { valor: 'roteador_industrial', rotulo: 'Roteador Industrial', cor: '#fb923c' },
+      { valor: 'coletor_de_dados', rotulo: 'Coletor de Dados', cor: '#facc15' },
+      { valor: 'maquina_industrial', rotulo: 'Máquina Industrial', cor: '#f97316' },
+      { valor: 'terminal', rotulo: 'Terminal', cor: '#79c0ff' },
+      { valor: 'notebook', rotulo: 'Notebook', cor: '#a3e635' },
+      { valor: 'dvr', rotulo: 'DVR', cor: '#f472b6' },
+      { valor: 'pc', rotulo: 'PC', cor: '#c084fc' },
+      { valor: 'catraca', rotulo: 'Catraca', cor: '#2dd4bf' },
+      { valor: 'relogio_de_ponto', rotulo: 'Relógio de Ponto', cor: '#34d399' },
+      { valor: 'impressora_simpress', rotulo: 'Impressora Simpress', cor: '#fbbf24' },
+      { valor: 'impressora_propria', rotulo: 'Impressora Própria', cor: '#fb7185' },
+      { valor: 'impressora_zebra', rotulo: 'Impressora Zebra', cor: '#a78bfa' },
+      { valor: 'impressora_hibrida', rotulo: 'Impressora Híbrida', cor: '#f97316' },
+      { valor: 'roteador_paineis', rotulo: 'Roteador Painéis', cor: '#38bdf8' },
+      { valor: 'roteador_adm', rotulo: 'Roteador ADM', cor: '#818cf8' },
+      { valor: 'nvr', rotulo: 'NVR', cor: '#e879f9' }
+    ];
+
     let AUTH_TOKEN = localStorage.getItem('ortobom_auth') || '';
     let dadosIps = [];
     let dadosServidores = [];
     let dadosModelos = [];
     let dadosEstoque = [];
     let currentSuffix = null;
+    let filtroStatusIps = 'all';
 
     function init() {
+      document.getElementById('modal-status').innerHTML = STATUS_IPS
+        .map(status => `<option value="${status.valor}">${status.rotulo}</option>`)
+        .join('');
+      document.getElementById('estoque-tipo').innerHTML = [
+        '<option value="">Selecione o tipo...</option>',
+        ...TIPOS_ESTOQUE.map(tipo => `<option value="${tipo}">${tipo}</option>`)
+      ].join('');
       lucide.createIcons();
       if (AUTH_TOKEN === 'orto0421@') {
         document.getElementById('login-overlay').classList.add('hidden');
@@ -637,11 +653,22 @@
     }
 
     window.abrirModalEstoque = function(id = null) {
+      const tipoSelect = document.getElementById('estoque-tipo');
+      const tipoAntigoOption = tipoSelect.querySelector('option[data-legacy="true"]');
+      if (tipoAntigoOption) tipoAntigoOption.remove();
+
       if (id) {
         const item = dadosEstoque.find(e => e.id === id);
         document.getElementById('modal-estoque-title').textContent = 'Editar Equipamento';
         document.getElementById('estoque-id').value = item.id;
-        document.getElementById('estoque-tipo').value = item.tipo_equipamento;
+        if (!TIPOS_ESTOQUE.includes(item.tipo_equipamento)) {
+          const option = document.createElement('option');
+          option.value = item.tipo_equipamento;
+          option.textContent = `${item.tipo_equipamento} (antigo)`;
+          option.dataset.legacy = 'true';
+          tipoSelect.appendChild(option);
+        }
+        tipoSelect.value = item.tipo_equipamento;
         document.getElementById('estoque-modelo').value = item.modelo;
         document.getElementById('estoque-sn').value = item.numero_serie || '';
         document.getElementById('estoque-status').value = item.status;
@@ -649,7 +676,7 @@
       } else {
         document.getElementById('modal-estoque-title').textContent = 'Cadastrar Equipamento';
         document.getElementById('estoque-id').value = '';
-        document.getElementById('estoque-tipo').value = 'Terminal';
+        tipoSelect.value = '';
         document.getElementById('estoque-modelo').value = '';
         document.getElementById('estoque-sn').value = '';
         document.getElementById('estoque-status').value = 'em_estoque';
@@ -669,6 +696,7 @@
         observacoes: document.getElementById('estoque-obs').value.trim()
       };
 
+      if (!payload.tipo_equipamento) return showToast('Selecione o tipo do equipamento', 'error');
       if (!payload.modelo) return showToast('Preencha o modelo do equipamento', 'error');
 
       const oldText = btn.innerText; btn.innerText = 'Salvando...'; btn.disabled = true;
@@ -705,24 +733,23 @@
     window.renderizarIps = function() {
       const tbody = document.getElementById('ip-table-body');
       const busca = document.getElementById('search-ip').value.toLowerCase();
-      const filtroStatus = document.getElementById('filter-ip-status').value;
       let html = '';
-
-      const labelMap = {
-        'livre': 'Livre', 'em_uso': 'Em Uso', 'servidor': 'Servidor', 
-        'inativo': 'Inativo', 'terminal': 'Terminal', 'reservado': 'Reservado'
-      };
-
-      let counts = { livre: 0, em_uso: 0, servidor: 0, inativo: 0, terminal: 0, reservado: 0 };
+      const statusMap = new Map(STATUS_IPS.map(status => [status.valor, status]));
+      const counts = new Map(STATUS_IPS.map(status => [status.valor, 0]));
+      let antigosCount = 0;
+      const ipConfigs = new Map(dadosIps.map(config => [config.ip_suffix, config]));
 
       for (let i = 1; i <= 254; i++) {
         const ip = `10.0.4.${i}`;
-        const config = dadosIps.find(d => d.ip_suffix === i);
-        const status = config ? config.status : 'livre';
-        
-        counts[status]++;
+        const config = ipConfigs.get(i);
+        const status = config && typeof config.status === 'string' && config.status ? config.status : 'livre';
+        const statusInfo = statusMap.get(status);
+        const isAntigo = !statusInfo;
+        if (isAntigo) antigosCount++;
+        else counts.set(status, counts.get(status) + 1);
 
-        if (filtroStatus !== 'all' && status !== filtroStatus) continue;
+        if (filtroStatusIps === 'antigos' && !isAntigo) continue;
+        if (filtroStatusIps !== 'all' && filtroStatusIps !== 'antigos' && status !== filtroStatusIps) continue;
 
         const usuario = config ? config.usuario || '' : '';
         const local = config ? config.local_uso || '' : '';
@@ -734,8 +761,12 @@
           continue;
         }
 
-        let classStatus = 'status-' + status.replace('_', '-');
-        
+        const rotuloStatus = statusInfo
+          ? statusInfo.rotulo
+          : `${status.replace(/_/g, ' ').replace(/^./, letra => letra.toUpperCase())} (antigo)`;
+        const corStatus = statusInfo ? statusInfo.cor : '#9ca3af';
+        const rotuloSeguro = rotuloStatus.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
         let detalhes = '—';
         if (status === 'terminal') {
           detalhes = `${mod_term} → ${srv_alvo}`;
@@ -744,7 +775,7 @@
         html += `
           <tr class="ip-row border-b border-[#21262d]" onclick="abrirModalIp(${i})">
             <td class="py-3 px-6 mono text-gray-200">${ip}</td>
-            <td class="py-3 px-6 ${classStatus} font-semibold text-xs uppercase">${labelMap[status]}</td>
+            <td class="py-3 px-6 font-semibold text-xs" style="color:${corStatus}">${rotuloSeguro}</td>
             <td class="py-3 px-6 text-gray-300">${usuario || '<span class="text-gray-600">—</span>'}</td>
             <td class="py-3 px-6 text-gray-400 text-sm">${local || '<span class="text-gray-600">—</span>'}</td>
             <td class="py-3 px-6 text-gray-400 mono text-xs">${detalhes}</td>
@@ -754,29 +785,56 @@
       }
       
       tbody.innerHTML = html;
-      
-      document.getElementById('count-livre').textContent = counts.livre;
-      document.getElementById('count-em-uso').textContent = counts.em_uso;
-      document.getElementById('count-terminal').textContent = counts.terminal;
-      document.getElementById('count-servidor').textContent = counts.servidor;
-      document.getElementById('count-reservado').textContent = counts.reservado;
-      document.getElementById('count-inativo').textContent = counts.inativo;
+
+      const chipClass = 'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 transition';
+      const renderChip = (value, label, count, color) => {
+        const active = filtroStatusIps === value;
+        const opacity = count === 0 && !active ? ' opacity-50' : '';
+        const activeStyle = active ? 'border-[#238636] bg-[#238636]/20 text-white' : 'border-[#30363d] bg-[#161b22] text-gray-300 hover:border-gray-500';
+        return `<button type="button" aria-pressed="${active}" onclick="filtrarIpsPorStatus('${value}')" class="${chipClass} ${activeStyle}${opacity}">
+          <span class="w-2 h-2 rounded-full" style="background-color:${color}"></span>
+          <span>${label}</span><span class="text-gray-500">${count}</span>
+        </button>`;
+      };
+      const chips = [
+        renderChip('all', 'Todos', 254, '#9ca3af'),
+        ...STATUS_IPS.map(status => renderChip(status.valor, status.rotulo, counts.get(status.valor), status.cor))
+      ];
+      if (antigosCount > 0) chips.push(renderChip('antigos', 'Antigos', antigosCount, '#9ca3af'));
+      document.getElementById('ip-status-chips').innerHTML = chips.join('');
+    }
+
+    window.filtrarIpsPorStatus = function(status) {
+      filtroStatusIps = filtroStatusIps === status ? 'all' : status;
+      renderizarIps();
     }
 
     window.abrirModalIp = function(suffix) {
       currentSuffix = suffix;
       document.getElementById('modal-ip-label').textContent = `10.0.4.${suffix}`;
       const config = dadosIps.find(d => d.ip_suffix === suffix);
+      const statusSelect = document.getElementById('modal-status');
+      const statusAntigoOption = statusSelect.querySelector('option[data-legacy="true"]');
+      const status = config && typeof config.status === 'string' && config.status ? config.status : 'livre';
+      if (statusAntigoOption) statusAntigoOption.remove();
       
       if (config) {
-        document.getElementById('modal-status').value = config.status;
+        if (!STATUS_IPS.some(statusInfo => statusInfo.valor === status)) {
+          const option = document.createElement('option');
+          const rotuloAntigo = status.replace(/_/g, ' ').replace(/^./, letra => letra.toUpperCase());
+          option.value = status;
+          option.textContent = `${rotuloAntigo} (antigo)`;
+          option.dataset.legacy = 'true';
+          statusSelect.appendChild(option);
+        }
+        statusSelect.value = status;
         document.getElementById('modal-usuario').value = config.usuario || '';
         document.getElementById('modal-local').value = config.local_uso || '';
         document.getElementById('modal-obs').value = config.observacao || '';
         document.getElementById('modal-modelo-terminal').value = config.modelo_terminal || '';
         document.getElementById('modal-servidor-alvo').value = config.servidor_alvo || '';
       } else {
-        document.getElementById('modal-status').value = 'livre';
+        statusSelect.value = 'livre';
         document.getElementById('modal-usuario').value = '';
         document.getElementById('modal-local').value = '';
         document.getElementById('modal-obs').value = '';
