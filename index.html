@@ -150,6 +150,7 @@
               <thead class="bg-[#0d1117] border-b border-[#30363d]">
                 <tr class="text-gray-500 text-xs uppercase tracking-wider text-left">
                   <th class="py-3 px-4">Nome do Servidor</th>
+                  <th class="py-3 px-4">Endereço</th>
                   <th class="py-3 px-4">Descrição</th>
                   <th class="py-3 px-4 text-right">Ação</th>
                 </tr>
@@ -315,6 +316,10 @@
         <div>
           <label class="block text-xs text-gray-400 mb-1">Nome do Servidor</label>
           <input id="add-server-nome" type="text" autocomplete="off" placeholder="Ex: Servidor 2016" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Endereço</label>
+          <input id="add-server-endereco" type="text" autocomplete="off" maxlength="255" placeholder="Ex: 10.0.4.10 ou https://servidor.local" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Descrição</label>
@@ -881,6 +886,7 @@
       tbody.innerHTML = dadosServidores.map(s => `
         <tr class="border-b border-[#21262d] hover:bg-[#1a2332]">
           <td class="py-2 px-4 text-[#60a5fa] font-medium">${escaparHtml(s.nome)}</td>
+          <td class="py-2 px-4 text-gray-300 text-xs">${escaparHtml(s.endereco || '')}</td>
           <td class="py-2 px-4 text-gray-400 text-xs">${escaparHtml(s.descricao || '')}</td>
           <td class="py-2 px-4 text-right">
             <button type="button" onclick="abrirModalAddServidor(${s.id})" class="text-[#79c0ff] hover:text-white mr-3" aria-label="Editar ${escaparHtml(s.nome)}"><i data-lucide="pencil" class="w-4 h-4"></i></button>
@@ -894,7 +900,7 @@
     function atualizarDropdownServidores() {
       const select = document.getElementById('modal-servidor-alvo');
       select.innerHTML = '<option value="">Selecione o servidor...</option>' + 
-        dadosServidores.map(s => `<option value="${escaparHtml(s.nome)}">${escaparHtml(s.nome)} ${s.descricao ? '- ' + escaparHtml(s.descricao) : ''}</option>`).join('');
+        dadosServidores.map(s => `<option value="${escaparHtml(s.nome)}">${escaparHtml(s.nome)}${s.endereco ? ` - ${escaparHtml(s.endereco)}` : ''}${s.descricao ? ` - ${escaparHtml(s.descricao)}` : ''}</option>`).join('');
     }
 
     async function carregarModelos() {
@@ -934,6 +940,7 @@
       if (id && !servidor) return;
       document.getElementById('add-server-id').value = servidor ? servidor.id : '';
       document.getElementById('add-server-nome').value = servidor ? servidor.nome : '';
+      document.getElementById('add-server-endereco').value = servidor ? servidor.endereco || '' : '';
       document.getElementById('add-server-desc').value = servidor ? servidor.descricao || '' : '';
       document.getElementById('modal-server-title').textContent = servidor ? 'Editar Servidor' : 'Cadastrar Servidor';
       document.getElementById('save-server-button').textContent = servidor ? 'Salvar alterações' : 'Salvar no Catálogo';
@@ -954,12 +961,14 @@
     window.salvarServidorGlobal = async function(btn) {
       const id = document.getElementById('add-server-id').value;
       const nome = document.getElementById('add-server-nome').value.trim();
+      const endereco = document.getElementById('add-server-endereco').value.trim();
       const desc = document.getElementById('add-server-desc').value.trim();
       if (!nome) return showToast('Preencha o Nome do Servidor', 'error');
+      if (endereco.length > 255) return showToast('O endereço deve ter até 255 caracteres.', 'error');
       
       const oldText = btn.innerText; btn.innerText = 'Salvando...'; btn.disabled = true;
       try {
-        await apiRequest('/api/servers', { method: id ? 'PUT' : 'POST', body: JSON.stringify({ id: id ? Number(id) : null, nome, descricao: desc }) });
+        await apiRequest('/api/servers', { method: id ? 'PUT' : 'POST', body: JSON.stringify({ id: id ? Number(id) : null, nome, endereco, descricao: desc }) });
         showToast(id ? 'Servidor atualizado!' : 'Servidor salvo no catálogo!');
         fecharModal('modal-add-server');
         await carregarServidores();

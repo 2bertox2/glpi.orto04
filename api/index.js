@@ -87,6 +87,20 @@ async function garantirColunaCamposEstoque() {
   await prepararCamposEstoquePromise;
 }
 
+let prepararEnderecoServidoresPromise;
+async function garantirColunaEnderecoServidores() {
+  if (!prepararEnderecoServidoresPromise) {
+    prepararEnderecoServidoresPromise = pool.query(`
+      ALTER TABLE servidores
+      ADD COLUMN IF NOT EXISTS endereco TEXT NOT NULL DEFAULT ''
+    `).catch(error => {
+      prepararEnderecoServidoresPromise = null;
+      throw error;
+    });
+  }
+  await prepararEnderecoServidoresPromise;
+}
+
 let prepararSituacaoIpsPromise;
 async function garantirColunaSituacaoIps() {
   if (!prepararSituacaoIpsPromise) {
@@ -171,6 +185,7 @@ app.use((req, res, next) => {
 // ROTAS DE SERVIDORES
 app.get('/api/servers', async (req, res) => {
   try {
+    await garantirColunaEnderecoServidores();
     const { rows } = await pool.query('SELECT * FROM servidores ORDER BY id ASC');
     res.json(rows);
   } catch (error) {
@@ -181,12 +196,20 @@ app.get('/api/servers', async (req, res) => {
 app.post('/api/servers', async (req, res) => {
   try {
     const { nome, descricao } = req.body;
+    const temEndereco = typeof req.body.endereco === 'string';
+    const endereco = temEndereco ? req.body.endereco.trim() : '';
+    if (endereco.length > 255) {
+      return res.status(400).json({ error: 'O endereço deve ter até 255 caracteres.' });
+    }
     const query = `
-      INSERT INTO servidores (nome, descricao) VALUES ($1, $2)
-      ON CONFLICT (nome) DO UPDATE SET descricao = EXCLUDED.descricao
+      INSERT INTO servidores (nome, descricao, endereco) VALUES ($1, $2, $3)
+      ON CONFLICT (nome) DO UPDATE SET
+        descricao = EXCLUDED.descricao,
+        endereco = CASE WHEN $4 THEN EXCLUDED.endereco ELSE servidores.endereco END
       RETURNING *;
     `;
-    const result = await pool.query(query, [nome, descricao || '']);
+    await garantirColunaEnderecoServidores();
+    const result = await pool.query(query, [nome, descricao || '', endereco, temEndereco]);
     res.json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -197,12 +220,18 @@ app.put('/api/servers', async (req, res) => {
   const id = Number(req.body.id);
   const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
   const descricao = typeof req.body.descricao === 'string' ? req.body.descricao.trim() : '';
+  const temEndereco = typeof req.body.endereco === 'string';
+  const endereco = temEndereco ? req.body.endereco.trim() : '';
   if (!Number.isInteger(id) || id < 1 || !nome) {
     return res.status(400).json({ error: 'Informe um servidor válido.' });
+  }
+  if (endereco.length > 255) {
+    return res.status(400).json({ error: 'O endereço deve ter até 255 caracteres.' });
   }
 
   let client;
   try {
+    await garantirColunaEnderecoServidores();
     client = await pool.connect();
     await client.query('BEGIN');
     const atual = await client.query('SELECT nome FROM servidores WHERE id = $1 FOR UPDATE', [id]);
@@ -217,8 +246,8 @@ app.put('/api/servers', async (req, res) => {
     }
     const nomeAnterior = atual.rows[0].nome;
     const result = await client.query(
-      'UPDATE servidores SET nome = $1, descricao = $2 WHERE id = $3 RETURNING *',
-      [nome, descricao, id]
+      'UPDATE servidores SET nome = $1, descricao = $2, endereco = CASE WHEN $4 THEN $5 ELSE endereco END WHERE id = $3 RETURNING *',
+      [nome, descricao, id, temEndereco, endereco]
     );
     await client.query('UPDATE rede_ips SET servidor_alvo = $1 WHERE servidor_alvo = $2', [nome, nomeAnterior]);
     await client.query('COMMIT');
