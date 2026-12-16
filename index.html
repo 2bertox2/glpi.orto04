@@ -10,6 +10,44 @@
     html, body { height: 100%; box-sizing: border-box; background: #0d1117; color: #e6edf3; font-family: 'Outfit', sans-serif; }
     input:not([type="checkbox"]):not([type="radio"]), select, textarea { box-sizing: border-box; min-width: 0; max-width: 100%; }
     textarea { overflow-wrap: anywhere; }
+    .server-catalog-container { container-name: server-catalog; container-type: inline-size; }
+    #servers-table td { overflow-wrap: anywhere; }
+    @container server-catalog (max-width: 679px) {
+      #servers-table thead { display: none; }
+      #servers-table tbody { display: grid; gap: 0.75rem; padding: 0.75rem; }
+      #servers-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        border: 1px solid #30363d;
+        border-radius: 0.5rem;
+        background: #0d1117;
+      }
+      #servers-table tbody td {
+        display: block;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      #servers-table tbody td:nth-child(1) { grid-column: 1; grid-row: 1; }
+      #servers-table tbody td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+      #servers-table tbody td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+      #servers-table tbody td:nth-child(4) { grid-column: 2; grid-row: 1; align-self: start; }
+      #servers-table tbody td:nth-child(2)::before,
+      #servers-table tbody td:nth-child(3)::before {
+        display: block;
+        margin-bottom: 0.125rem;
+        color: #8b949e;
+        font-size: 0.65rem;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      #servers-table tbody td:nth-child(2)::before { content: "Endereço"; }
+      #servers-table tbody td:nth-child(3)::before { content: "Descrição"; }
+    }
     .mono { font-family: 'JetBrains Mono', monospace; }
     .ip-row:hover, .estoque-row:hover { background: #1a2332; cursor: pointer; }
     .tab-btn.active { border-bottom: 2px solid #238636; color: white; }
@@ -140,21 +178,21 @@
     <div id="view-tools" class="hidden flex-1 overflow-auto p-6 view-section bg-[#0d1117]">
       <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
         
-        <div>
+        <div class="server-catalog-container min-w-0 md:col-span-2">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-white">Catálogo de Servidores</h2>
             <button onclick="abrirModalAddServidor()" class="bg-[#238636] hover:bg-[#2ea043] text-white px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-2">
               <i data-lucide="plus" class="w-4 h-4"></i> Adicionar
             </button>
           </div>
-          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-x-auto">
-            <table class="w-full min-w-[680px] table-fixed text-sm">
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
+            <table id="servers-table" class="w-full table-fixed text-sm">
               <thead class="bg-[#0d1117] border-b border-[#30363d]">
                 <tr class="text-gray-500 text-xs uppercase tracking-wider text-left">
-                  <th class="py-3 px-4 w-[220px] whitespace-nowrap">Nome do Servidor</th>
-                  <th class="py-3 px-4 w-[200px] whitespace-nowrap">Endereço</th>
-                  <th class="py-3 px-4 w-[170px] whitespace-nowrap">Descrição</th>
-                  <th class="py-3 px-4 w-[90px] text-right whitespace-nowrap">Ação</th>
+                  <th class="py-3 px-4">Nome do Servidor</th>
+                  <th class="py-3 px-4">Endereço</th>
+                  <th class="py-3 px-4">Descrição</th>
+                  <th class="py-3 px-4 text-right">Ação</th>
                 </tr>
               </thead>
               <tbody id="servers-table-body"></tbody>
@@ -887,10 +925,10 @@
       const tbody = document.getElementById('servers-table-body');
       tbody.innerHTML = dadosServidores.map(s => `
         <tr class="border-b border-[#21262d] hover:bg-[#1a2332]">
-          <td class="py-2 px-4 text-[#60a5fa] font-medium whitespace-nowrap truncate" title="${escaparHtml(s.nome)}">${escaparHtml(s.nome)}</td>
-          <td class="py-2 px-4 text-gray-300 text-xs whitespace-nowrap truncate" title="${escaparHtml(s.endereco || '')}">${escaparHtml(s.endereco || '')}</td>
-          <td class="py-2 px-4 text-gray-400 text-xs whitespace-nowrap truncate" title="${escaparHtml(s.descricao || '')}">${escaparHtml(s.descricao || '')}</td>
-          <td class="py-2 px-4 text-right whitespace-nowrap">
+          <td class="py-2 px-4 text-[#60a5fa] font-medium">${escaparHtml(s.nome)}</td>
+          <td class="py-2 px-4 text-gray-300 text-xs">${escaparHtml(s.endereco || '—')}</td>
+          <td class="py-2 px-4 text-gray-400 text-xs">${escaparHtml(s.descricao || '—')}</td>
+          <td class="py-2 px-4 text-right">
             <div class="inline-flex items-center gap-3">
             <button type="button" onclick="abrirModalAddServidor(${s.id})" class="text-[#79c0ff] hover:text-white" aria-label="Editar ${escaparHtml(s.nome)}"><i data-lucide="pencil" class="w-4 h-4"></i></button>
             <button onclick="deletarServidor(${s.id})" class="text-red-500 hover:text-red-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
