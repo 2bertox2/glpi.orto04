@@ -147,14 +147,14 @@
               <i data-lucide="plus" class="w-4 h-4"></i> Adicionar
             </button>
           </div>
-          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
-            <table class="w-full text-sm">
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-x-auto">
+            <table class="w-full min-w-[680px] table-fixed text-sm">
               <thead class="bg-[#0d1117] border-b border-[#30363d]">
                 <tr class="text-gray-500 text-xs uppercase tracking-wider text-left">
-                  <th class="py-3 px-4">Nome do Servidor</th>
-                  <th class="py-3 px-4">Endereço</th>
-                  <th class="py-3 px-4">Descrição</th>
-                  <th class="py-3 px-4 text-right">Ação</th>
+                  <th class="py-3 px-4 w-[220px] whitespace-nowrap">Nome do Servidor</th>
+                  <th class="py-3 px-4 w-[200px] whitespace-nowrap">Endereço</th>
+                  <th class="py-3 px-4 w-[170px] whitespace-nowrap">Descrição</th>
+                  <th class="py-3 px-4 w-[90px] text-right whitespace-nowrap">Ação</th>
                 </tr>
               </thead>
               <tbody id="servers-table-body"></tbody>
@@ -887,12 +887,14 @@
       const tbody = document.getElementById('servers-table-body');
       tbody.innerHTML = dadosServidores.map(s => `
         <tr class="border-b border-[#21262d] hover:bg-[#1a2332]">
-          <td class="py-2 px-4 text-[#60a5fa] font-medium">${escaparHtml(s.nome)}</td>
-          <td class="py-2 px-4 text-gray-300 text-xs">${escaparHtml(s.endereco || '')}</td>
-          <td class="py-2 px-4 text-gray-400 text-xs">${escaparHtml(s.descricao || '')}</td>
-          <td class="py-2 px-4 text-right">
-            <button type="button" onclick="abrirModalAddServidor(${s.id})" class="text-[#79c0ff] hover:text-white mr-3" aria-label="Editar ${escaparHtml(s.nome)}"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+          <td class="py-2 px-4 text-[#60a5fa] font-medium whitespace-nowrap truncate" title="${escaparHtml(s.nome)}">${escaparHtml(s.nome)}</td>
+          <td class="py-2 px-4 text-gray-300 text-xs whitespace-nowrap truncate" title="${escaparHtml(s.endereco || '')}">${escaparHtml(s.endereco || '')}</td>
+          <td class="py-2 px-4 text-gray-400 text-xs whitespace-nowrap truncate" title="${escaparHtml(s.descricao || '')}">${escaparHtml(s.descricao || '')}</td>
+          <td class="py-2 px-4 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-3">
+            <button type="button" onclick="abrirModalAddServidor(${s.id})" class="text-[#79c0ff] hover:text-white" aria-label="Editar ${escaparHtml(s.nome)}"><i data-lucide="pencil" class="w-4 h-4"></i></button>
             <button onclick="deletarServidor(${s.id})" class="text-red-500 hover:text-red-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
           </td>
         </tr>
       `).join('');
