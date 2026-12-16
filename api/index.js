@@ -12,6 +12,7 @@ const pool = new Pool({
 });
 
 const SENHA_MESTRE = 'orto0421@';
+const SITUACOES_IP_VALIDAS = new Set(['ativo', 'desativado', 'reservado']);
 const CORES_STATUS_IPS = [
   '#4ade80', '#f87171', '#22d3ee', '#fb923c', '#facc15', '#f97316',
   '#79c0ff', '#a3e635', '#f472b6', '#c084fc', '#2dd4bf', '#34d399',
@@ -81,6 +82,20 @@ async function garantirColunaCamposEstoque() {
     });
   }
   await prepararCamposEstoquePromise;
+}
+
+let prepararSituacaoIpsPromise;
+async function garantirColunaSituacaoIps() {
+  if (!prepararSituacaoIpsPromise) {
+    prepararSituacaoIpsPromise = pool.query(`
+      ALTER TABLE rede_ips
+      ADD COLUMN IF NOT EXISTS situacao_ip TEXT NOT NULL DEFAULT 'ativo'
+    `).catch(error => {
+      prepararSituacaoIpsPromise = null;
+      throw error;
+    });
+  }
+  await prepararSituacaoIpsPromise;
 }
 
 async function validarCamposPersonalizadosEstoque(tipoEquipamento, valores) {
@@ -513,6 +528,7 @@ app.delete('/api/estoque', async (req, res) => {
 
 app.get('/api/ips', async (req, res) => {
   try {
+    await garantirColunaSituacaoIps();
     const { rows } = await pool.query('SELECT * FROM rede_ips ORDER BY ip_suffix ASC');
     res.json(rows);
   } catch (error) {
@@ -522,17 +538,28 @@ app.get('/api/ips', async (req, res) => {
 
 app.post('/api/ips', async (req, res) => {
   try {
-    const { ip_suffix, status, usuario, local_uso, observacao, modelo_terminal, servidor_alvo } = req.body;
+    const {
+      ip_suffix, status, situacao_ip = 'ativo',
+      usuario, local_uso, observacao, modelo_terminal, servidor_alvo
+    } = req.body;
+    if (!SITUACOES_IP_VALIDAS.has(situacao_ip)) {
+      return res.status(400).json({ error: 'Selecione uma situação válida para o IP.' });
+    }
+    await garantirColunaSituacaoIps();
     const query = `
-      INSERT INTO rede_ips (ip_suffix, status, usuario, local_uso, observacao, modelo_terminal, servidor_alvo, data_atualizacao)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+      INSERT INTO rede_ips (ip_suffix, status, situacao_ip, usuario, local_uso, observacao, modelo_terminal, servidor_alvo, data_atualizacao)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
       ON CONFLICT (ip_suffix) DO UPDATE 
-      SET status = EXCLUDED.status, usuario = EXCLUDED.usuario, local_uso = EXCLUDED.local_uso,
+      SET status = EXCLUDED.status, situacao_ip = EXCLUDED.situacao_ip,
+          usuario = EXCLUDED.usuario, local_uso = EXCLUDED.local_uso,
           observacao = EXCLUDED.observacao, modelo_terminal = EXCLUDED.modelo_terminal,
           servidor_alvo = EXCLUDED.servidor_alvo, data_atualizacao = CURRENT_TIMESTAMP
       RETURNING *;
     `;
-    const result = await pool.query(query, [ip_suffix, status, usuario || '', local_uso || '', observacao || '', modelo_terminal || '', servidor_alvo || '']);
+    const result = await pool.query(query, [
+      ip_suffix, status, situacao_ip, usuario || '', local_uso || '',
+      observacao || '', modelo_terminal || '', servidor_alvo || ''
+    ]);
     res.json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });

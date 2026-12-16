@@ -63,6 +63,12 @@
           <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
           <input id="search-ip" type="text" autocomplete="off" oninput="renderizarIps()" placeholder="Buscar IP, usuário, local..." class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-[#238636]">
         </div>
+        <select id="filtro-situacao-ip" autocomplete="off" onchange="filtrarIpsPorSituacao(this.value)" aria-label="Filtrar por situação do IP" class="bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <option value="all">Todas as situações</option>
+          <option value="ativo">Ativo</option>
+          <option value="desativado">Desativado</option>
+          <option value="reservado">Reservado</option>
+        </select>
       </div>
 
       <div class="flex-1 overflow-auto">
@@ -70,7 +76,8 @@
           <thead class="sticky top-0 bg-[#0d1117] z-10 border-b border-[#30363d]">
             <tr class="text-gray-500 text-xs uppercase tracking-wider">
               <th class="text-left py-3 px-6 w-[120px]">Endereço IP</th>
-              <th class="text-left py-3 px-6 w-[150px]">Status</th>
+              <th class="text-left py-3 px-6 w-[150px]">Tipo / Categoria</th>
+              <th class="text-left py-3 px-6 w-[130px]">Situação do IP</th>
               <th class="text-left py-3 px-6 w-[180px]">Usuário / Responsável</th>
               <th class="text-left py-3 px-6 w-[150px]">Local</th>
               <th class="text-left py-3 px-6 w-[180px]">Detalhes Técnicos</th>
@@ -246,8 +253,16 @@
       <p id="modal-ip-label" class="mono text-[#238636] font-bold text-xl mb-4"></p>
       <div class="space-y-4">
         <div>
-          <label class="block text-xs text-gray-400 mb-1">Status</label>
+          <label class="block text-xs text-gray-400 mb-1">Tipo / Categoria do equipamento</label>
           <select id="modal-status" autocomplete="off" onchange="processarCamposModalIp()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
+        </div>
+        <div>
+          <label for="modal-situacao-ip" class="block text-xs text-gray-400 mb-1">Situação do IP</label>
+          <select id="modal-situacao-ip" autocomplete="off" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <option value="ativo">Ativo</option>
+            <option value="desativado">Desativado</option>
+            <option value="reservado">Reservado</option>
+          </select>
         </div>
         <div id="field-usuario" class="hidden">
           <label class="block text-xs text-gray-400 mb-1">Usuário / Responsável</label>
@@ -431,6 +446,7 @@
     let dadosEstoque = [];
     let currentSuffix = null;
     let filtroStatusIps = 'all';
+    let filtroSituacaoIp = 'all';
     let tipoCamposAtual = null;
     let tipoCamposFormulario = null;
     let valoresCamposFormularioPorTipo = {};
@@ -616,6 +632,12 @@
       numero: 'Número',
       data: 'Data',
       opcao: 'Lista de opções'
+    };
+
+    const ROTULOS_SITUACAO_IP = {
+      ativo: 'Ativo',
+      desativado: 'Desativado',
+      reservado: 'Reservado'
     };
 
     window.gerenciarCamposEstoque = function(tipo) {
@@ -1125,6 +1147,7 @@
     window.renderizarIps = function() {
       const tbody = document.getElementById('ip-table-body');
       const busca = document.getElementById('search-ip').value.toLowerCase();
+      const filtroSituacao = filtroSituacaoIp;
       let html = '';
       const statusMap = new Map(STATUS_IPS.map(status => [status.valor, status]));
       const counts = new Map(STATUS_IPS.map(status => [status.valor, 0]));
@@ -1135,6 +1158,7 @@
         const ip = `10.0.4.${i}`;
         const config = ipConfigs.get(i);
         const status = config && typeof config.status === 'string' && config.status ? config.status : 'livre';
+        const situacaoIp = config ? config.situacao_ip || 'ativo' : '';
         const statusInfo = statusMap.get(status);
         const isAntigo = !statusInfo;
         if (isAntigo) antigosCount++;
@@ -1142,6 +1166,7 @@
 
         if (filtroStatusIps === 'antigos' && !isAntigo) continue;
         if (filtroStatusIps !== 'all' && filtroStatusIps !== 'antigos' && status !== filtroStatusIps) continue;
+        if (filtroSituacao !== 'all' && situacaoIp !== filtroSituacao) continue;
 
         const usuario = config ? config.usuario || '' : '';
         const local = config ? config.local_uso || '' : '';
@@ -1149,7 +1174,10 @@
         const mod_term = config ? config.modelo_terminal || '' : '';
         const srv_alvo = config ? config.servidor_alvo || '' : '';
 
-        const camposBusca = [ip, usuario, local, obs, statusInfo ? statusInfo.rotulo : status, mod_term, srv_alvo];
+        const camposBusca = [
+          ip, usuario, local, obs, statusInfo ? statusInfo.rotulo : status,
+          ROTULOS_SITUACAO_IP[situacaoIp] || '', mod_term, srv_alvo
+        ];
         if (busca && !camposBusca.some(valor => String(valor).toLowerCase().includes(busca))) {
           continue;
         }
@@ -1169,6 +1197,7 @@
           <tr class="ip-row border-b border-[#21262d]" onclick="abrirModalIp(${i})">
             <td class="py-3 px-6 mono text-gray-200">${ip}</td>
             <td class="py-3 px-6 font-semibold text-xs" style="color:${corStatus}">${rotuloSeguro}</td>
+            <td class="py-3 px-6 text-xs text-gray-300">${escaparHtml(ROTULOS_SITUACAO_IP[situacaoIp] || '—')}</td>
             <td class="py-3 px-6 text-gray-300">${usuario || '<span class="text-gray-600">—</span>'}</td>
             <td class="py-3 px-6 text-gray-400 text-sm">${local || '<span class="text-gray-600">—</span>'}</td>
             <td class="py-3 px-6 text-gray-400 mono text-xs">${detalhes}</td>
@@ -1202,6 +1231,11 @@
       renderizarIps();
     }
 
+    window.filtrarIpsPorSituacao = function(situacao) {
+      filtroSituacaoIp = situacao;
+      renderizarIps();
+    }
+
     window.abrirModalIp = function(suffix) {
       currentSuffix = suffix;
       document.getElementById('modal-ip-label').textContent = `10.0.4.${suffix}`;
@@ -1209,6 +1243,9 @@
       const statusSelect = document.getElementById('modal-status');
       const statusAntigoOption = statusSelect.querySelector('option[data-legacy="true"]');
       const status = config && typeof config.status === 'string' && config.status ? config.status : 'livre';
+      document.getElementById('modal-situacao-ip').value = config && config.situacao_ip
+        ? config.situacao_ip
+        : 'ativo';
       if (statusAntigoOption) statusAntigoOption.remove();
       
       if (config) {
@@ -1263,6 +1300,7 @@
       const payload = {
         ip_suffix: currentSuffix,
         status: status,
+        situacao_ip: document.getElementById('modal-situacao-ip').value,
         usuario: document.getElementById('modal-usuario').value.trim(),
         local_uso: document.getElementById('modal-local').value.trim(),
         observacao: document.getElementById('modal-obs').value.trim(),
