@@ -98,16 +98,24 @@
               <i data-lucide="plus" class="w-4 h-4"></i> Adicionar Equipamento
             </button>
           </div>
+          <div class="flex flex-wrap gap-3 mb-4">
+            <input id="filtro-busca-estoque" type="search" oninput="renderizarEstoque()" placeholder="Buscar nos dados do estoque..." class="min-w-[220px] flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <select id="filtro-tipo-estoque" onchange="atualizarFiltrosEstoque()" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+              <option value="all">Todos os tipos</option>
+            </select>
+            <select id="filtro-status-estoque" onchange="renderizarEstoque()" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+              <option value="all">Todos os status</option>
+              <option value="em_estoque">Em Estoque</option>
+              <option value="em_uso">Em Uso</option>
+              <option value="manutencao">Em Manutenção</option>
+              <option value="descartado">Descartado</option>
+            </select>
+            <div id="estoque-filtros-personalizados" class="contents"></div>
+          </div>
           <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
-            <table class="w-full text-sm">
+            <table class="w-full min-w-max text-sm">
               <thead class="bg-[#0d1117] border-b border-[#30363d]">
-                <tr class="text-gray-500 text-xs uppercase tracking-wider text-left">
-                  <th class="py-3 px-4">Tipo</th>
-                  <th class="py-3 px-4">Modelo</th>
-                  <th class="py-3 px-4">Nº de Série</th>
-                  <th class="py-3 px-4">Status</th>
-                  <th class="py-3 px-4">Observações</th>
-                  <th class="py-3 px-4 text-right">Ação</th>
+                <tr id="estoque-table-headers" class="text-gray-500 text-xs uppercase tracking-wider text-left">
                 </tr>
               </thead>
               <tbody id="estoque-table-body"></tbody>
@@ -119,7 +127,7 @@
 
     <!-- Parte de Ferramentar e cadastro -->
     <div id="view-tools" class="hidden flex-1 overflow-auto p-6 view-section bg-[#0d1117]">
-      <div class="max-w-6xl mx-auto grid grid-cols-2 gap-8">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8">
         
         <div>
           <div class="flex items-center justify-between mb-4">
@@ -161,6 +169,50 @@
               <tbody id="models-table-body"></tbody>
             </table>
           </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-white">Tipos de Equipamento</h2>
+          </div>
+          <form class="flex gap-2 mb-3" onsubmit="adicionarTipoEstoque(event)">
+            <input id="novo-tipo-estoque" type="text" maxlength="80" placeholder="Ex: Access Point" class="min-w-0 flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <button type="submit" class="bg-[#238636] hover:bg-[#2ea043] text-white px-3 py-2 rounded-lg text-sm font-medium">Adicionar</button>
+          </form>
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
+            <table class="w-full text-sm">
+              <thead class="bg-[#0d1117] border-b border-[#30363d]">
+                <tr class="text-gray-500 text-xs uppercase tracking-wider text-left">
+                  <th class="py-3 px-4">Tipo</th>
+                  <th class="py-3 px-4 text-right">Campos</th>
+                  <th class="py-3 px-4 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tipos-estoque-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-white">Categorias do Mapa de IPs</h2>
+          </div>
+          <form class="flex gap-2 mb-3" onsubmit="adicionarStatusIp(event)">
+            <input id="novo-status-ip" type="text" maxlength="80" placeholder="Ex: Câmera IP" class="min-w-0 flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <button type="submit" class="bg-[#238636] hover:bg-[#2ea043] text-white px-3 py-2 rounded-lg text-sm font-medium">Adicionar</button>
+          </form>
+          <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
+            <table class="w-full text-sm">
+              <thead class="bg-[#0d1117] border-b border-[#30363d]">
+                <tr class="text-gray-500 text-xs uppercase tracking-wider text-left">
+                  <th class="py-3 px-4">Categoria</th>
+                  <th class="py-3 px-4 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="status-ips-table-body"></tbody>
+            </table>
+          </div>
+          <p class="mt-2 text-xs text-gray-500">A categoria “Livre” é necessária para os endereços sem uso e não pode ser removida.</p>
         </div>
 
       </div>
@@ -271,9 +323,58 @@
     </div>
   </div>
 
+  <!-- MODAL para configurar campos de cada tipo de equipamento -->
+  <div id="modal-campos-estoque" class="hidden fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4">
+    <div class="bg-[#161b22] border border-[#30363d] rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-white">Campos de <span id="campos-estoque-tipo-titulo"></span></h2>
+        <button onclick="fecharModal('modal-campos-estoque')" class="text-gray-500 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5" onsubmit="adicionarCampoEstoque(event)">
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Nome do campo</label>
+          <input id="novo-campo-estoque-nome" type="text" maxlength="80" required placeholder="Ex: Patrimônio" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+        </div>
+        <div>
+          <label class="block text-xs text-gray-400 mb-1">Tipo de campo</label>
+          <select id="novo-campo-estoque-tipo" onchange="atualizarOpcoesNovoCampo()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <option value="texto">Texto</option>
+            <option value="numero">Número</option>
+            <option value="data">Data</option>
+            <option value="opcao">Lista de opções</option>
+          </select>
+        </div>
+        <div id="novo-campo-estoque-opcoes-container" class="hidden md:col-span-2">
+          <label class="block text-xs text-gray-400 mb-1">Opções (separadas por vírgula)</label>
+          <input id="novo-campo-estoque-opcoes" type="text" placeholder="Ex: Windows 11, Linux, Outro" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+        </div>
+        <label class="flex items-center gap-2 text-sm text-gray-300">
+          <input id="novo-campo-estoque-obrigatorio" type="checkbox" class="accent-[#238636]">
+          Campo obrigatório
+        </label>
+        <div class="md:col-span-2 flex justify-end">
+          <button type="submit" class="bg-[#238636] hover:bg-[#2ea043] text-white px-4 py-2 rounded-lg text-sm font-medium">Adicionar campo</button>
+        </div>
+      </form>
+      <div class="bg-[#0d1117] border border-[#30363d] rounded-lg overflow-hidden">
+        <table class="w-full text-sm">
+          <thead class="border-b border-[#30363d]">
+            <tr class="text-gray-500 text-xs uppercase tracking-wider text-left">
+              <th class="py-3 px-4">Campo</th>
+              <th class="py-3 px-4">Tipo</th>
+              <th class="py-3 px-4">Obrigatório</th>
+              <th class="py-3 px-4 text-right">Ação</th>
+            </tr>
+          </thead>
+          <tbody id="campos-estoque-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL para Adicionar/Editar Estoque -->
   <div id="modal-estoque" class="hidden fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4">
-    <div class="bg-[#161b22] border border-[#30363d] rounded-xl w-full max-w-md p-6" onclick="event.stopPropagation()">
+    <div class="bg-[#161b22] border border-[#30363d] rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-white" id="modal-estoque-title">Cadastrar Equipamento</h2>
         <button onclick="fecharModal('modal-estoque')" class="text-gray-500 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -282,8 +383,9 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Tipo de Equipamento</label>
-          <select id="estoque-tipo" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
+          <select id="estoque-tipo" onchange="atualizarCamposEstoqueModal()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
         </div>
+        <div id="estoque-campos-personalizados" class="space-y-4"></div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Modelo</label>
           <input id="estoque-modelo" type="text" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
@@ -316,50 +418,9 @@
   </div>
 
   <script>
-    const TIPOS_ESTOQUE = [
-      'Servidor',
-      'Switch',
-      'Roteador',
-      'Coletor de Dados',
-      'Terminal',
-      'Notebook',
-      'DVR',
-      'PC',
-      'Catraca',
-      'Relógio de Ponto',
-      'Impressora Simpress',
-      'Impressora Própria',
-      'Impressora Zebra',
-      'Impressora Híbrida',
-      'NVR',
-      'Teclado',
-      'Mouse',
-      'Kit Teclado e Mouse sem Fio',
-      'Filtro de Linha',
-      'Outros'
-    ];
-
-    const STATUS_IPS = [
-      { valor: 'livre', rotulo: 'Livre', cor: '#4ade80' },
-      { valor: 'servidor', rotulo: 'Servidor', cor: '#f87171' },
-      { valor: 'switch', rotulo: 'Switch', cor: '#22d3ee' },
-      { valor: 'roteador_industrial', rotulo: 'Roteador Industrial', cor: '#fb923c' },
-      { valor: 'coletor_de_dados', rotulo: 'Coletor de Dados', cor: '#facc15' },
-      { valor: 'maquina_industrial', rotulo: 'Máquina Industrial', cor: '#f97316' },
-      { valor: 'terminal', rotulo: 'Terminal', cor: '#79c0ff' },
-      { valor: 'notebook', rotulo: 'Notebook', cor: '#a3e635' },
-      { valor: 'dvr', rotulo: 'DVR', cor: '#f472b6' },
-      { valor: 'pc', rotulo: 'PC', cor: '#c084fc' },
-      { valor: 'catraca', rotulo: 'Catraca', cor: '#2dd4bf' },
-      { valor: 'relogio_de_ponto', rotulo: 'Relógio de Ponto', cor: '#34d399' },
-      { valor: 'impressora_simpress', rotulo: 'Impressora Simpress', cor: '#fbbf24' },
-      { valor: 'impressora_propria', rotulo: 'Impressora Própria', cor: '#fb7185' },
-      { valor: 'impressora_zebra', rotulo: 'Impressora Zebra', cor: '#a78bfa' },
-      { valor: 'impressora_hibrida', rotulo: 'Impressora Híbrida', cor: '#f97316' },
-      { valor: 'roteador_paineis', rotulo: 'Roteador Painéis', cor: '#38bdf8' },
-      { valor: 'roteador_adm', rotulo: 'Roteador ADM', cor: '#818cf8' },
-      { valor: 'nvr', rotulo: 'NVR', cor: '#e879f9' }
-    ];
+    let TIPOS_ESTOQUE = [];
+    let STATUS_IPS = [];
+    let CAMPOS_ESTOQUE = {};
 
     let AUTH_TOKEN = localStorage.getItem('ortobom_auth') || '';
     let dadosIps = [];
@@ -368,15 +429,11 @@
     let dadosEstoque = [];
     let currentSuffix = null;
     let filtroStatusIps = 'all';
+    let tipoCamposAtual = null;
+    let tipoCamposFormulario = null;
+    let valoresCamposFormularioPorTipo = {};
 
     function init() {
-      document.getElementById('modal-status').innerHTML = STATUS_IPS
-        .map(status => `<option value="${status.valor}">${status.rotulo}</option>`)
-        .join('');
-      document.getElementById('estoque-tipo').innerHTML = [
-        '<option value="">Selecione o tipo...</option>',
-        ...TIPOS_ESTOQUE.map(tipo => `<option value="${tipo}">${tipo}</option>`)
-      ].join('');
       lucide.createIcons();
       if (AUTH_TOKEN === 'orto0421@') {
         document.getElementById('login-overlay').classList.add('hidden');
@@ -435,7 +492,7 @@
     };
 
     window.onclick = function(event) {
-      const modais = ['modal-ip', 'modal-add-server', 'modal-add-model', 'modal-estoque'];
+      const modais = ['modal-ip', 'modal-add-server', 'modal-add-model', 'modal-campos-estoque', 'modal-estoque'];
       modais.forEach(m => {
         if (event.target.id === m) fecharModal(m);
       });
@@ -444,16 +501,25 @@
     async function apiRequest(endpoint, options = {}) {
       const headers = { 'Content-Type': 'application/json', 'Authorization': AUTH_TOKEN };
       try {
+        if (window.location.protocol === 'file:') {
+          throw new Error('Abra o sistema pelo servidor web, não pelo arquivo local. Para rodar localmente, use "npm start" com DATABASE_URL configurada.');
+        }
         const response = await fetch(endpoint, { ...options, headers });
         if (response.status === 401) {
           fazerLogout();
           throw new Error('Não autorizado');
         }
         
-        const data = await response.json();
+        const responseText = await response.text();
+        let data;
+        try {
+          data = responseText ? JSON.parse(responseText) : {};
+        } catch (error) {
+          throw new Error(`A API retornou uma resposta inválida (HTTP ${response.status}).`);
+        }
         
         if (!response.ok) {
-          throw new Error(data.error || 'Erro no Servidor');
+          throw new Error(data.error || `Erro HTTP ${response.status}.`);
         }
         return data;
       } catch (error) {
@@ -471,12 +537,203 @@
     }
 
     async function carregarTudo() {
+      try {
+        await carregarConfiguracoes();
+      } catch (e) {
+        return;
+      }
       await carregarServidores();
       await carregarModelos();
       await carregarEstoque();
       await carregarIps();
       await carregarNotas();
     }
+
+    function escaparHtml(valor) {
+      return String(valor).replace(/[&<>"']/g, caractere => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[caractere]);
+    }
+
+    async function carregarConfiguracoes() {
+      const configuracoes = await apiRequest('/api/configuracoes');
+      TIPOS_ESTOQUE = Array.isArray(configuracoes.tipos_estoque) ? configuracoes.tipos_estoque : [];
+      STATUS_IPS = Array.isArray(configuracoes.status_ips) ? configuracoes.status_ips : [];
+      CAMPOS_ESTOQUE = configuracoes.campos_estoque && typeof configuracoes.campos_estoque === 'object'
+        ? configuracoes.campos_estoque
+        : {};
+      atualizarOpcoesConfiguracoes();
+      renderizarConfiguracoes();
+      renderizarListaCamposEstoque();
+    }
+
+    function atualizarOpcoesConfiguracoes() {
+      document.getElementById('modal-status').innerHTML = STATUS_IPS
+        .map(status => `<option value="${escaparHtml(status.valor)}">${escaparHtml(status.rotulo)}</option>`)
+        .join('');
+      document.getElementById('estoque-tipo').innerHTML = [
+        '<option value="">Selecione o tipo...</option>',
+        ...TIPOS_ESTOQUE.map(tipo => `<option value="${escaparHtml(tipo.rotulo)}">${escaparHtml(tipo.rotulo)}</option>`)
+      ].join('');
+      const filtroTipo = document.getElementById('filtro-tipo-estoque');
+      const tipoSelecionado = filtroTipo.value;
+      filtroTipo.innerHTML = [
+        '<option value="all">Todos os tipos</option>',
+        ...TIPOS_ESTOQUE.map(tipo => `<option value="tipo:${escaparHtml(tipo.valor)}">${escaparHtml(tipo.rotulo)}</option>`)
+      ].join('');
+      filtroTipo.value = TIPOS_ESTOQUE.some(tipo => `tipo:${tipo.valor}` === tipoSelecionado) ? tipoSelecionado : 'all';
+      renderizarFiltrosPersonalizados();
+    }
+
+    function renderizarConfiguracoes() {
+      document.getElementById('tipos-estoque-table-body').innerHTML = TIPOS_ESTOQUE.map(tipo => `
+        <tr class="border-b border-[#21262d]">
+          <td class="py-2 px-4 text-gray-200">${escaparHtml(tipo.rotulo)}</td>
+          <td class="py-2 px-4 text-right">
+            <button type="button" onclick="gerenciarCamposEstoque('${escaparHtml(tipo.valor)}')" class="text-[#79c0ff] hover:text-white">${(CAMPOS_ESTOQUE[tipo.valor] || []).length} campo(s)</button>
+          </td>
+          <td class="py-2 px-4 text-right">
+            <button type="button" onclick="deletarConfiguracao('tipos_estoque','${escaparHtml(tipo.valor)}')" class="text-red-500 hover:text-red-400" aria-label="Remover ${escaparHtml(tipo.rotulo)}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </td>
+        </tr>
+      `).join('');
+      document.getElementById('status-ips-table-body').innerHTML = STATUS_IPS.map(status => `
+        <tr class="border-b border-[#21262d]">
+          <td class="py-2 px-4 text-gray-200"><span class="inline-block w-2 h-2 rounded-full mr-2" style="background-color:${escaparHtml(status.cor)}"></span>${escaparHtml(status.rotulo)}</td>
+          <td class="py-2 px-4 text-right">
+            ${status.valor === 'livre' ? '<span class="text-xs text-gray-500">Obrigatório</span>' : `<button type="button" onclick="deletarConfiguracao('status_ips','${escaparHtml(status.valor)}')" class="text-red-500 hover:text-red-400" aria-label="Remover ${escaparHtml(status.rotulo)}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`}
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    const ROTULOS_TIPOS_CAMPO = {
+      texto: 'Texto',
+      numero: 'Número',
+      data: 'Data',
+      opcao: 'Lista de opções'
+    };
+
+    window.gerenciarCamposEstoque = function(tipo) {
+      const tipoConfigurado = TIPOS_ESTOQUE.find(item => item.valor === tipo);
+      if (!tipoConfigurado) return;
+      tipoCamposAtual = tipo;
+      document.getElementById('campos-estoque-tipo-titulo').textContent = tipoConfigurado.rotulo;
+      document.getElementById('novo-campo-estoque-nome').value = '';
+      document.getElementById('novo-campo-estoque-tipo').value = 'texto';
+      document.getElementById('novo-campo-estoque-opcoes').value = '';
+      document.getElementById('novo-campo-estoque-obrigatorio').checked = false;
+      atualizarOpcoesNovoCampo();
+      renderizarListaCamposEstoque();
+      document.getElementById('modal-campos-estoque').classList.remove('hidden');
+    };
+
+    window.atualizarOpcoesNovoCampo = function() {
+      const isOpcao = document.getElementById('novo-campo-estoque-tipo').value === 'opcao';
+      document.getElementById('novo-campo-estoque-opcoes-container').classList.toggle('hidden', !isOpcao);
+    };
+
+    function renderizarListaCamposEstoque() {
+      const tbody = document.getElementById('campos-estoque-table-body');
+      if (!tbody) return;
+      const campos = CAMPOS_ESTOQUE[tipoCamposAtual] || [];
+      tbody.innerHTML = campos.map(campo => `
+        <tr class="border-b border-[#21262d]">
+          <td class="py-2 px-4 text-gray-200">
+            ${escaparHtml(campo.nome)}
+            ${campo.tipo === 'opcao' ? `<div class="mt-1 text-xs text-gray-500">${campo.opcoes.map(escaparHtml).join(', ')}</div>` : ''}
+          </td>
+          <td class="py-2 px-4 text-gray-400">${ROTULOS_TIPOS_CAMPO[campo.tipo] || escaparHtml(campo.tipo)}</td>
+          <td class="py-2 px-4 text-gray-400">${campo.obrigatorio ? 'Sim' : 'Não'}</td>
+          <td class="py-2 px-4 text-right">
+            <button type="button" onclick="removerCampoEstoque('${escaparHtml(tipoCamposAtual)}','${escaparHtml(campo.id)}')" class="text-red-500 hover:text-red-400" aria-label="Remover campo ${escaparHtml(campo.nome)}"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.adicionarCampoEstoque = async function(event) {
+      event.preventDefault();
+      const tipo = document.getElementById('novo-campo-estoque-tipo').value;
+      const opcoes = tipo === 'opcao'
+        ? document.getElementById('novo-campo-estoque-opcoes').value.split(',').map(opcao => opcao.trim()).filter(Boolean)
+        : [];
+      const payload = {
+        nome: document.getElementById('novo-campo-estoque-nome').value.trim(),
+        tipo,
+        opcoes,
+        obrigatorio: document.getElementById('novo-campo-estoque-obrigatorio').checked
+      };
+      if (!payload.nome) return showToast('Informe o nome do campo.', 'error');
+      if (tipo === 'opcao' && !opcoes.length) return showToast('Informe ao menos uma opção.', 'error');
+      try {
+        await apiRequest(`/api/configuracoes/estoque/${encodeURIComponent(tipoCamposAtual)}/campos`, {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        await carregarConfiguracoes();
+        await carregarEstoque();
+        document.getElementById('novo-campo-estoque-nome').value = '';
+        document.getElementById('novo-campo-estoque-opcoes').value = '';
+        document.getElementById('novo-campo-estoque-obrigatorio').checked = false;
+        showToast('Campo adicionado.');
+      } catch (e) {}
+    };
+
+    window.removerCampoEstoque = async function(tipo, campoId) {
+      const campo = (CAMPOS_ESTOQUE[tipo] || []).find(item => item.id === campoId);
+      if (!campo || !confirm(`Remover o campo "${campo.nome}" e os valores preenchidos nos equipamentos?`)) return;
+      try {
+        await apiRequest(`/api/configuracoes/estoque/${encodeURIComponent(tipo)}/campos/${encodeURIComponent(campoId)}`, { method: 'DELETE' });
+        await carregarConfiguracoes();
+        await carregarEstoque();
+        showToast('Campo removido.');
+      } catch (e) {}
+    };
+
+    window.adicionarTipoEstoque = async function(event) {
+      event.preventDefault();
+      await adicionarConfiguracao('tipos_estoque', 'novo-tipo-estoque');
+    };
+
+    window.adicionarStatusIp = async function(event) {
+      event.preventDefault();
+      await adicionarConfiguracao('status_ips', 'novo-status-ip');
+    };
+
+    async function adicionarConfiguracao(chave, inputId) {
+      const input = document.getElementById(inputId);
+      const nome = input.value.trim();
+      if (!nome) return showToast('Informe um nome para a opção.', 'error');
+      try {
+        await apiRequest(`/api/configuracoes/${chave}`, {
+          method: 'POST',
+          body: JSON.stringify({ nome })
+        });
+        input.value = '';
+        await carregarConfiguracoes();
+        if (chave === 'status_ips') renderizarIps();
+        showToast('Opção adicionada.');
+      } catch (e) {}
+    }
+
+    window.deletarConfiguracao = async function(chave, valor) {
+      const opcao = chave === 'status_ips'
+        ? STATUS_IPS.find(item => item.valor === valor)
+        : TIPOS_ESTOQUE.find(item => item.valor === valor);
+      if (!opcao || !confirm(`Remover "${opcao.rotulo}"?`)) return;
+      try {
+        await apiRequest(`/api/configuracoes/${chave}?valor=${encodeURIComponent(valor)}`, { method: 'DELETE' });
+        await carregarConfiguracoes();
+        if (chave === 'status_ips') {
+          if (filtroStatusIps === valor) filtroStatusIps = 'all';
+          renderizarIps();
+        }
+        showToast('Opção removida.');
+      } catch (e) {}
+    };
 
     // --- SERVIDORES E MODELOS DE EQUIPAMENTO ---
     async function carregarServidores() {
@@ -610,8 +867,50 @@
       } catch(e) {}
     }
 
+    function obterCamposTipoEstoque(tipoId) {
+      return CAMPOS_ESTOQUE[tipoId] || [];
+    }
+
+    function renderizarFiltrosPersonalizados() {
+      const container = document.getElementById('estoque-filtros-personalizados');
+      if (!container) return;
+      const tipoFiltro = document.getElementById('filtro-tipo-estoque').value;
+      const tipo = TIPOS_ESTOQUE.find(item => `tipo:${item.valor}` === tipoFiltro);
+      const filtros = tipo
+        ? obterCamposTipoEstoque(tipo.valor).filter(campo => campo.tipo === 'opcao')
+        : [];
+      container.innerHTML = filtros.map(campo => `
+        <select data-campo="${escaparHtml(campo.id)}" onchange="renderizarEstoque()" aria-label="Filtrar por ${escaparHtml(campo.nome)}" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <option value="">Todos: ${escaparHtml(campo.nome)}</option>
+          ${campo.opcoes.map(opcao => `<option value="${escaparHtml(opcao)}">${escaparHtml(opcao)}</option>`).join('')}
+        </select>
+      `).join('');
+    }
+
+    window.atualizarFiltrosEstoque = function() {
+      renderizarFiltrosPersonalizados();
+      renderizarEstoque();
+    };
+
     function renderizarEstoque() {
       const tbody = document.getElementById('estoque-table-body');
+      const tipoFiltradoValor = document.getElementById('filtro-tipo-estoque').value;
+      const tipoFiltrado = TIPOS_ESTOQUE.find(tipo => `tipo:${tipo.valor}` === tipoFiltradoValor);
+      const statusFiltrado = document.getElementById('filtro-status-estoque').value;
+      const busca = document.getElementById('filtro-busca-estoque').value.trim().toLowerCase();
+      const filtrosPersonalizados = Array.from(
+        document.querySelectorAll('#estoque-filtros-personalizados select[data-campo]')
+      ).map(select => ({ campo: select.dataset.campo, valor: select.value }));
+      const colunasCampos = tipoFiltrado
+        ? obterCamposTipoEstoque(tipoFiltrado.valor).map(campo => ({ ...campo, tipoId: tipoFiltrado.valor }))
+        : TIPOS_ESTOQUE.reduce((colunas, tipo) => {
+            for (const campo of obterCamposTipoEstoque(tipo.valor)) {
+              if (!colunas.some(coluna => coluna.nome.toLowerCase() === campo.nome.toLowerCase())) {
+                colunas.push({ ...campo, tipoId: tipo.valor });
+              }
+            }
+            return colunas;
+          }, []);
       const stMap = {
         'em_estoque': '<span class="text-[#4ade80]">Em Estoque</span>',
         'em_uso': '<span class="text-[#d29922]">Em Uso</span>',
@@ -621,6 +920,15 @@
 
       let cntEstoque = 0, cntUso = 0, cntManu = 0, cntDesc = 0;
       let html = '';
+      document.getElementById('estoque-table-headers').innerHTML = [
+        '<th class="py-3 px-4">Tipo</th>',
+        '<th class="py-3 px-4">Modelo</th>',
+        '<th class="py-3 px-4">Nº de Série</th>',
+        '<th class="py-3 px-4">Status</th>',
+        '<th class="py-3 px-4">Observações</th>',
+        ...colunasCampos.map(campo => `<th class="py-3 px-4">${escaparHtml(campo.nome)}</th>`),
+        '<th class="py-3 px-4 text-right">Ação</th>'
+      ].join('');
       
       dadosEstoque.forEach(e => {
         if(e.status === 'em_estoque') cntEstoque++;
@@ -628,13 +936,32 @@
         if(e.status === 'manutencao') cntManu++;
         if(e.status === 'descartado') cntDesc++;
 
+        if (tipoFiltrado && e.tipo_equipamento !== tipoFiltrado.rotulo) return;
+        if (statusFiltrado !== 'all' && e.status !== statusFiltrado) return;
+        const tipoItem = TIPOS_ESTOQUE.find(tipo => tipo.rotulo === e.tipo_equipamento);
+        const valores = e.campos_personalizados || {};
+        if (filtrosPersonalizados.some(filtro => String(valores[filtro.campo] == null ? '' : valores[filtro.campo]) !== filtro.valor)) return;
+        const valoresBusca = [
+          e.tipo_equipamento, e.modelo, e.numero_serie, e.status, e.observacoes,
+          ...Object.values(valores)
+        ];
+        if (busca && !valoresBusca.some(valor => String(valor == null ? '' : valor).toLowerCase().includes(busca))) return;
+        const celulasCampos = colunasCampos.map(coluna => {
+          const definicao = tipoItem
+            ? obterCamposTipoEstoque(tipoItem.valor).find(campo => campo.nome.toLowerCase() === coluna.nome.toLowerCase())
+            : null;
+          const valor = definicao && valores[definicao.id] != null ? valores[definicao.id] : '';
+          return `<td class="py-3 px-4 text-gray-300">${valor === '' ? '<span class="text-gray-600">—</span>' : escaparHtml(valor)}</td>`;
+        }).join('');
+
         html += `
           <tr class="estoque-row border-b border-[#21262d]" onclick="abrirModalEstoque(${e.id})">
-            <td class="py-3 px-4 font-medium text-gray-200">${e.tipo_equipamento}</td>
+            <td class="py-3 px-4 font-medium text-gray-200">${escaparHtml(e.tipo_equipamento)}</td>
             <td class="py-3 px-4 text-gray-300">${e.modelo}</td>
             <td class="py-3 px-4 mono text-gray-400 text-xs">${e.numero_serie || 'N/A'}</td>
             <td class="py-3 px-4 text-xs font-semibold uppercase">${stMap[e.status]}</td>
             <td class="py-3 px-4 text-gray-400 text-xs truncate max-w-[150px]">${e.observacoes || ''}</td>
+            ${celulasCampos}
             <td class="py-3 px-4 text-right">
               <button onclick="event.stopPropagation(); deletarEstoque(${e.id})" class="text-red-500 hover:text-red-400"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
             </td>
@@ -652,16 +979,69 @@
       document.getElementById('est-desc').textContent = cntDesc;
     }
 
+    function lerCamposEstoqueFormulario() {
+      if (!tipoCamposFormulario) return {};
+      const valores = {};
+      for (const campo of obterCamposTipoEstoque(tipoCamposFormulario)) {
+        const controle = document.getElementById(`estoque-campo-${campo.id}`);
+        if (controle) valores[campo.id] = controle.value;
+      }
+      return valores;
+    }
+
+    function renderizarCamposEstoqueModal(valores = {}) {
+      const container = document.getElementById('estoque-campos-personalizados');
+      const campos = tipoCamposFormulario ? obterCamposTipoEstoque(tipoCamposFormulario) : [];
+      if (!tipoCamposFormulario) {
+        container.innerHTML = '';
+        return;
+      }
+      if (!campos.length) {
+        container.innerHTML = '<p class="text-xs text-gray-500">Nenhum campo personalizado configurado para este tipo.</p>';
+        return;
+      }
+
+      container.innerHTML = campos.map(campo => {
+        const value = valores[campo.id] == null ? '' : valores[campo.id];
+        let control;
+        if (campo.tipo === 'opcao') {
+          control = `
+            <select id="estoque-campo-${escaparHtml(campo.id)}" ${campo.obrigatorio ? 'required' : ''} class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+              <option value="">Selecione...</option>
+              ${campo.opcoes.map(opcao => `<option value="${escaparHtml(opcao)}" ${String(value) === opcao ? 'selected' : ''}>${escaparHtml(opcao)}</option>`).join('')}
+            </select>`;
+        } else {
+          const inputType = campo.tipo === 'numero' ? 'number' : campo.tipo === 'data' ? 'date' : 'text';
+          control = `<input id="estoque-campo-${escaparHtml(campo.id)}" type="${inputType}" value="${escaparHtml(value)}" ${campo.obrigatorio ? 'required' : ''} ${campo.tipo === 'texto' ? 'maxlength="2000"' : ''} class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">`;
+        }
+        return `
+          <div>
+            <label for="estoque-campo-${escaparHtml(campo.id)}" class="block text-xs text-gray-400 mb-1">${escaparHtml(campo.nome)}${campo.obrigatorio ? ' *' : ''}</label>
+            ${control}
+          </div>`;
+      }).join('');
+    }
+
+    window.atualizarCamposEstoqueModal = function() {
+      if (tipoCamposFormulario) valoresCamposFormularioPorTipo[tipoCamposFormulario] = lerCamposEstoqueFormulario();
+      const tipoSelecionado = TIPOS_ESTOQUE.find(tipo => tipo.rotulo === document.getElementById('estoque-tipo').value);
+      tipoCamposFormulario = tipoSelecionado ? tipoSelecionado.valor : null;
+      renderizarCamposEstoqueModal(
+        tipoCamposFormulario ? valoresCamposFormularioPorTipo[tipoCamposFormulario] || {} : {}
+      );
+    };
+
     window.abrirModalEstoque = function(id = null) {
       const tipoSelect = document.getElementById('estoque-tipo');
       const tipoAntigoOption = tipoSelect.querySelector('option[data-legacy="true"]');
       if (tipoAntigoOption) tipoAntigoOption.remove();
+      valoresCamposFormularioPorTipo = {};
 
       if (id) {
         const item = dadosEstoque.find(e => e.id === id);
         document.getElementById('modal-estoque-title').textContent = 'Editar Equipamento';
         document.getElementById('estoque-id').value = item.id;
-        if (!TIPOS_ESTOQUE.includes(item.tipo_equipamento)) {
+        if (!TIPOS_ESTOQUE.some(tipo => tipo.rotulo === item.tipo_equipamento)) {
           const option = document.createElement('option');
           option.value = item.tipo_equipamento;
           option.textContent = `${item.tipo_equipamento} (antigo)`;
@@ -673,6 +1053,9 @@
         document.getElementById('estoque-sn').value = item.numero_serie || '';
         document.getElementById('estoque-status').value = item.status;
         document.getElementById('estoque-obs').value = item.observacoes || '';
+        const tipoConfigurado = TIPOS_ESTOQUE.find(tipo => tipo.rotulo === item.tipo_equipamento);
+        tipoCamposFormulario = tipoConfigurado ? tipoConfigurado.valor : null;
+        if (tipoCamposFormulario) valoresCamposFormularioPorTipo[tipoCamposFormulario] = item.campos_personalizados || {};
       } else {
         document.getElementById('modal-estoque-title').textContent = 'Cadastrar Equipamento';
         document.getElementById('estoque-id').value = '';
@@ -681,7 +1064,12 @@
         document.getElementById('estoque-sn').value = '';
         document.getElementById('estoque-status').value = 'em_estoque';
         document.getElementById('estoque-obs').value = '';
+        const tipoConfigurado = TIPOS_ESTOQUE.find(tipo => tipo.rotulo === tipoSelect.value);
+        tipoCamposFormulario = tipoConfigurado ? tipoConfigurado.valor : null;
       }
+      renderizarCamposEstoqueModal(
+        tipoCamposFormulario ? valoresCamposFormularioPorTipo[tipoCamposFormulario] || {} : {}
+      );
       document.getElementById('modal-estoque').classList.remove('hidden');
     }
 
@@ -693,7 +1081,8 @@
         modelo: document.getElementById('estoque-modelo').value.trim(),
         numero_serie: document.getElementById('estoque-sn').value.trim(),
         status: document.getElementById('estoque-status').value,
-        observacoes: document.getElementById('estoque-obs').value.trim()
+        observacoes: document.getElementById('estoque-obs').value.trim(),
+        campos_personalizados: lerCamposEstoqueFormulario()
       };
 
       if (!payload.tipo_equipamento) return showToast('Selecione o tipo do equipamento', 'error');
@@ -757,7 +1146,8 @@
         const mod_term = config ? config.modelo_terminal || '' : '';
         const srv_alvo = config ? config.servidor_alvo || '' : '';
 
-        if (busca && !ip.includes(busca) && !usuario.toLowerCase().includes(busca) && !local.toLowerCase().includes(busca) && !obs.toLowerCase().includes(busca)) {
+        const camposBusca = [ip, usuario, local, obs, statusInfo ? statusInfo.rotulo : status, mod_term, srv_alvo];
+        if (busca && !camposBusca.some(valor => String(valor).toLowerCase().includes(busca))) {
           continue;
         }
 
@@ -792,8 +1182,8 @@
         const opacity = count === 0 && !active ? ' opacity-50' : '';
         const activeStyle = active ? 'border-[#238636] bg-[#238636]/20 text-white' : 'border-[#30363d] bg-[#161b22] text-gray-300 hover:border-gray-500';
         return `<button type="button" aria-pressed="${active}" onclick="filtrarIpsPorStatus('${value}')" class="${chipClass} ${activeStyle}${opacity}">
-          <span class="w-2 h-2 rounded-full" style="background-color:${color}"></span>
-          <span>${label}</span><span class="text-gray-500">${count}</span>
+          <span class="w-2 h-2 rounded-full" style="background-color:${escaparHtml(color)}"></span>
+          <span>${escaparHtml(label)}</span><span class="text-gray-500">${count}</span>
         </button>`;
       };
       const chips = [

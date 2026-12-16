@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const { Pool } = require('pg');
+const path = require('path');
 
 const app = express();
 app.use(cors());
@@ -11,9 +12,138 @@ const pool = new Pool({
 });
 
 const SENHA_MESTRE = 'orto0421@';
+const CORES_STATUS_IPS = [
+  '#4ade80', '#f87171', '#22d3ee', '#fb923c', '#facc15', '#f97316',
+  '#79c0ff', '#a3e635', '#f472b6', '#c084fc', '#2dd4bf', '#34d399',
+  '#fbbf24', '#fb7185', '#a78bfa', '#38bdf8', '#818cf8', '#e879f9'
+];
+const CONFIGURACOES_PADRAO = {
+  tipos_estoque: [
+    'Servidor', 'Switch', 'Roteador', 'Coletor de Dados', 'Terminal',
+    'Notebook', 'DVR', 'PC', 'Catraca', 'Relógio de Ponto',
+    'Impressora Simpress', 'Impressora Própria', 'Impressora Zebra',
+    'Impressora Híbrida', 'NVR', 'Teclado', 'Mouse',
+    'Kit Teclado e Mouse sem Fio', 'Filtro de Linha', 'Outros'
+  ].map(rotulo => ({ valor: criarIdentificador(rotulo), rotulo })),
+  status_ips: [
+    ['livre', 'Livre', '#4ade80'],
+    ['servidor', 'Servidor', '#f87171'],
+    ['switch', 'Switch', '#22d3ee'],
+    ['roteador_industrial', 'Roteador Industrial', '#fb923c'],
+    ['coletor_de_dados', 'Coletor de Dados', '#facc15'],
+    ['maquina_industrial', 'Máquina Industrial', '#f97316'],
+    ['terminal', 'Terminal', '#79c0ff'],
+    ['notebook', 'Notebook', '#a3e635'],
+    ['dvr', 'DVR', '#f472b6'],
+    ['pc', 'PC', '#c084fc'],
+    ['catraca', 'Catraca', '#2dd4bf'],
+    ['relogio_de_ponto', 'Relógio de Ponto', '#34d399'],
+    ['impressora_simpress', 'Impressora Simpress', '#fbbf24'],
+    ['impressora_propria', 'Impressora Própria', '#fb7185'],
+    ['impressora_zebra', 'Impressora Zebra', '#a78bfa'],
+    ['impressora_hibrida', 'Impressora Híbrida', '#f97316'],
+    ['roteador_paineis', 'Roteador Painéis', '#38bdf8'],
+    ['roteador_adm', 'Roteador ADM', '#818cf8'],
+    ['nvr', 'NVR', '#e879f9']
+  ].map(([valor, rotulo, cor]) => ({ valor, rotulo, cor })),
+  campos_estoque: {}
+};
+
+function criarIdentificador(texto) {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+async function garantirTabelaConfiguracoes() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS app_configuracoes (
+      chave TEXT PRIMARY KEY,
+      valor JSONB NOT NULL
+    )
+  `);
+  for (const [chave, valor] of Object.entries(CONFIGURACOES_PADRAO)) {
+    await pool.query(
+      'INSERT INTO app_configuracoes (chave, valor) VALUES ($1, $2::jsonb) ON CONFLICT (chave) DO NOTHING',
+      [chave, JSON.stringify(valor)]
+    );
+  }
+}
+
+let prepararCamposEstoquePromise;
+async function garantirColunaCamposEstoque() {
+  if (!prepararCamposEstoquePromise) {
+    prepararCamposEstoquePromise = pool.query(`
+      ALTER TABLE estoque
+      ADD COLUMN IF NOT EXISTS campos_personalizados JSONB NOT NULL DEFAULT '{}'::jsonb
+    `).catch(error => {
+      prepararCamposEstoquePromise = null;
+      throw error;
+    });
+  }
+  await prepararCamposEstoquePromise;
+}
+
+async function validarCamposPersonalizadosEstoque(tipoEquipamento, valores) {
+  if (!valores || typeof valores !== 'object' || Array.isArray(valores)) {
+    return { erro: 'Os campos personalizados enviados são inválidos.' };
+  }
+
+  await garantirTabelaConfiguracoes();
+  const { rows } = await pool.query(
+    'SELECT chave, valor FROM app_configuracoes WHERE chave IN ($1, $2)',
+    ['tipos_estoque', 'campos_estoque']
+  );
+  const configuracoes = Object.fromEntries(rows.map(row => [row.chave, row.valor]));
+  const tipo = (configuracoes.tipos_estoque || []).find(item => item.rotulo === tipoEquipamento);
+  const definicoes = tipo && configuracoes.campos_estoque[tipo.valor]
+    ? configuracoes.campos_estoque[tipo.valor]
+    : [];
+  const idsPermitidos = new Set(definicoes.map(campo => campo.id));
+  if (Object.keys(valores).some(id => !idsPermitidos.has(id))) {
+    return { erro: 'Há campos personalizados que não pertencem a este tipo de equipamento.' };
+  }
+
+  const normalizados = {};
+  for (const campo of definicoes) {
+    const bruto = valores[campo.id];
+    if (bruto != null && !['string', 'number'].includes(typeof bruto)) {
+      return { erro: `O valor do campo "${campo.nome}" é inválido.` };
+    }
+    const texto = bruto == null ? '' : String(bruto).trim();
+    if (!texto) {
+      if (campo.obrigatorio) return { erro: `Preencha o campo "${campo.nome}".` };
+      continue;
+    }
+
+    if (campo.tipo === 'texto') {
+      if (typeof bruto !== 'string') return { erro: `Informe um texto válido para "${campo.nome}".` };
+      if (texto.length > 2000) return { erro: `O campo "${campo.nome}" excede 2000 caracteres.` };
+      normalizados[campo.id] = texto;
+    } else if (campo.tipo === 'numero') {
+      if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(texto)) return { erro: `Informe um número válido para "${campo.nome}".` };
+      const numero = Number(texto);
+      if (!Number.isFinite(numero)) return { erro: `Informe um número válido para "${campo.nome}".` };
+      normalizados[campo.id] = numero;
+    } else if (campo.tipo === 'data') {
+      const data = new Date(`${texto}T00:00:00.000Z`);
+      if (typeof bruto !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texto) || Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== texto) {
+        return { erro: `Informe uma data válida para "${campo.nome}".` };
+      }
+      normalizados[campo.id] = texto;
+    } else if (campo.tipo === 'opcao') {
+      if (typeof bruto !== 'string') return { erro: `Selecione uma opção válida para "${campo.nome}".` };
+      if (!campo.opcoes.includes(texto)) return { erro: `Selecione uma opção válida para "${campo.nome}".` };
+      normalizados[campo.id] = texto;
+    } else {
+      return { erro: `O tipo do campo "${campo.nome}" não é suportado.` };
+    }
+  }
+  return { valores: normalizados };
+}
 
 // Middleware de Autenticação
 app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/')) return next();
   if (req.headers.authorization !== SENHA_MESTRE) {
     return res.status(401).json({ error: 'Acesso não autorizado.' });
   }
@@ -90,11 +220,244 @@ app.delete('/api/models', async (req, res) => {
   }
 });
 
+// ROTAS DE CONFIGURACAO DE TIPOS E STATUS
+app.get('/api/configuracoes', async (req, res) => {
+  try {
+    await garantirTabelaConfiguracoes();
+    const { rows } = await pool.query('SELECT chave, valor FROM app_configuracoes');
+    res.json(Object.fromEntries(rows.map(row => [row.chave, row.valor])));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/configuracoes/estoque/:tipo/campos', async (req, res) => {
+  const { tipo } = req.params;
+  const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
+  const tipoCampo = req.body.tipo;
+  const obrigatorio = req.body.obrigatorio === true;
+  const opcoes = Array.isArray(req.body.opcoes)
+    ? req.body.opcoes.map(opcao => typeof opcao === 'string' ? opcao.trim() : '')
+    : [];
+  const tiposPermitidos = ['texto', 'numero', 'data', 'opcao'];
+  if (!nome || nome.length > 80 || !tiposPermitidos.includes(tipoCampo)) {
+    return res.status(400).json({ error: 'Informe um nome válido e um tipo de campo suportado.' });
+  }
+  if (tipoCampo === 'opcao' && (!opcoes.length || opcoes.length > 50 || opcoes.some(opcao => !opcao || opcao.length > 80))) {
+    return res.status(400).json({ error: 'Campos de opção precisam ter de 1 a 50 opções válidas.' });
+  }
+  if (tipoCampo === 'opcao' && new Set(opcoes.map(opcao => opcao.toLowerCase())).size !== opcoes.length) {
+    return res.status(400).json({ error: 'As opções não podem se repetir.' });
+  }
+
+  const campo = {
+    id: criarIdentificador(nome),
+    nome,
+    tipo: tipoCampo,
+    obrigatorio,
+    opcoes: tipoCampo === 'opcao' ? opcoes : []
+  };
+  if (!campo.id) return res.status(400).json({ error: 'O nome do campo precisa conter letras ou números.' });
+
+  let client;
+  try {
+    await garantirTabelaConfiguracoes();
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT chave, valor FROM app_configuracoes WHERE chave IN ($1, $2) FOR UPDATE',
+      ['tipos_estoque', 'campos_estoque']
+    );
+    const configuracoes = Object.fromEntries(rows.map(row => [row.chave, row.valor]));
+    const tipoConfigurado = (configuracoes.tipos_estoque || []).find(item => item.valor === tipo);
+    if (!tipoConfigurado) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Tipo de equipamento não encontrado.' });
+    }
+
+    const camposPorTipo = configuracoes.campos_estoque || {};
+    const campos = camposPorTipo[tipo] || [];
+    if (campos.some(item => item.id === campo.id || item.nome.toLowerCase() === nome.toLowerCase())) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Já existe um campo com esse nome para este tipo.' });
+    }
+    camposPorTipo[tipo] = [...campos, campo];
+    await client.query(
+      'UPDATE app_configuracoes SET valor = $1::jsonb WHERE chave = $2',
+      [JSON.stringify(camposPorTipo), 'campos_estoque']
+    );
+    await client.query('COMMIT');
+    res.status(201).json(campo);
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.delete('/api/configuracoes/estoque/:tipo/campos/:campoId', async (req, res) => {
+  const { tipo, campoId } = req.params;
+  let client;
+  try {
+    await garantirTabelaConfiguracoes();
+    await garantirColunaCamposEstoque();
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT chave, valor FROM app_configuracoes WHERE chave IN ($1, $2) FOR UPDATE',
+      ['tipos_estoque', 'campos_estoque']
+    );
+    const configuracoes = Object.fromEntries(rows.map(row => [row.chave, row.valor]));
+    const tipoConfigurado = (configuracoes.tipos_estoque || []).find(item => item.valor === tipo);
+    const camposPorTipo = configuracoes.campos_estoque || {};
+    const campos = camposPorTipo[tipo] || [];
+    if (!tipoConfigurado || !campos.some(campo => campo.id === campoId)) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Campo personalizado não encontrado.' });
+    }
+
+    camposPorTipo[tipo] = campos.filter(campo => campo.id !== campoId);
+    await client.query(
+      'UPDATE app_configuracoes SET valor = $1::jsonb WHERE chave = $2',
+      [JSON.stringify(camposPorTipo), 'campos_estoque']
+    );
+    await client.query(
+      'UPDATE estoque SET campos_personalizados = campos_personalizados - $1::text WHERE tipo_equipamento = $2',
+      [campoId, tipoConfigurado.rotulo]
+    );
+    await client.query('COMMIT');
+    res.json({ message: 'Campo removido.' });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.post('/api/configuracoes/:chave', async (req, res) => {
+  const { chave } = req.params;
+  const isStatusIp = chave === 'status_ips';
+  if (!isStatusIp && chave !== 'tipos_estoque') {
+    return res.status(404).json({ error: 'Configuração não encontrada.' });
+  }
+
+  const rotulo = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
+  if (!rotulo || rotulo.length > 80) {
+    return res.status(400).json({ error: 'Informe um nome com até 80 caracteres.' });
+  }
+
+  const item = { valor: criarIdentificador(rotulo), rotulo };
+  if (!item.valor) {
+    return res.status(400).json({ error: 'O nome precisa conter letras ou números.' });
+  }
+  if (isStatusIp && ['all', 'antigos', 'livre'].includes(item.valor)) {
+    return res.status(400).json({ error: 'Este identificador é reservado pelo mapa de IPs.' });
+  }
+
+  let client;
+  try {
+    await garantirTabelaConfiguracoes();
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(
+      'SELECT valor FROM app_configuracoes WHERE chave = $1 FOR UPDATE',
+      [chave]
+    );
+    const items = result.rows[0].valor;
+    if (items.some(current => current.valor === item.valor || current.rotulo.toLowerCase() === rotulo.toLowerCase())) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Já existe uma opção com esse nome.' });
+    }
+    if (isStatusIp) {
+      const hash = Array.from(item.valor).reduce((total, caractere) => total + caractere.charCodeAt(0), 0);
+      item.cor = CORES_STATUS_IPS[hash % CORES_STATUS_IPS.length];
+    }
+    items.push(item);
+    await client.query(
+      'UPDATE app_configuracoes SET valor = $1::jsonb WHERE chave = $2',
+      [JSON.stringify(items), chave]
+    );
+    await client.query('COMMIT');
+    res.status(201).json(item);
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.delete('/api/configuracoes/:chave', async (req, res) => {
+  const { chave } = req.params;
+  const isStatusIp = chave === 'status_ips';
+  if (!isStatusIp && chave !== 'tipos_estoque') {
+    return res.status(404).json({ error: 'Configuração não encontrada.' });
+  }
+
+  const valor = typeof req.query.valor === 'string' ? req.query.valor : '';
+  if (!valor || (isStatusIp && valor === 'livre')) {
+    return res.status(400).json({ error: 'Esta opção não pode ser removida.' });
+  }
+
+  let client;
+  try {
+    await garantirTabelaConfiguracoes();
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(
+      'SELECT valor FROM app_configuracoes WHERE chave = $1 FOR UPDATE',
+      [chave]
+    );
+    const items = result.rows[0].valor;
+    const item = items.find(current => current.valor === valor);
+    if (!item) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Opção não encontrada.' });
+    }
+
+    const referencias = isStatusIp
+      ? await client.query('SELECT COUNT(*) FROM rede_ips WHERE status = $1', [valor])
+      : await client.query('SELECT COUNT(*) FROM estoque WHERE tipo_equipamento = $1', [item.rotulo]);
+    if (Number(referencias.rows[0].count) > 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Não é possível remover uma opção que está em uso.' });
+    }
+
+    const atualizados = items.filter(current => current.valor !== valor);
+    await client.query(
+      'UPDATE app_configuracoes SET valor = $1::jsonb WHERE chave = $2',
+      [JSON.stringify(atualizados), chave]
+    );
+    if (!isStatusIp) {
+      const camposResult = await client.query(
+        'SELECT valor FROM app_configuracoes WHERE chave = $1 FOR UPDATE',
+        ['campos_estoque']
+      );
+      const camposPorTipo = camposResult.rows[0].valor;
+      delete camposPorTipo[item.valor];
+      await client.query(
+        'UPDATE app_configuracoes SET valor = $1::jsonb WHERE chave = $2',
+        [JSON.stringify(camposPorTipo), 'campos_estoque']
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ message: 'Opção removida.' });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 
 // ROTAS DE ESTOQUE
 
 app.get('/api/estoque', async (req, res) => {
   try {
+    await garantirColunaCamposEstoque();
     const { rows } = await pool.query('SELECT * FROM estoque ORDER BY id DESC');
     res.json(rows);
   } catch (error) {
@@ -104,17 +467,31 @@ app.get('/api/estoque', async (req, res) => {
 
 app.post('/api/estoque', async (req, res) => {
   try {
-    const { id, tipo_equipamento, modelo, numero_serie, status, observacoes } = req.body;
+    const { id, tipo_equipamento, modelo, numero_serie, status, observacoes, campos_personalizados } = req.body;
+    await garantirColunaCamposEstoque();
+    let valoresCampos = campos_personalizados;
+    if (valoresCampos === undefined && id) {
+      const atual = await pool.query(
+        'SELECT tipo_equipamento, campos_personalizados FROM estoque WHERE id = $1',
+        [id]
+      );
+      if (atual.rows[0] && atual.rows[0].tipo_equipamento === tipo_equipamento) {
+        valoresCampos = atual.rows[0].campos_personalizados;
+      }
+    }
+    const camposValidados = await validarCamposPersonalizadosEstoque(tipo_equipamento, valoresCampos || {});
+    if (camposValidados.erro) return res.status(400).json({ error: camposValidados.erro });
+
     let result;
     if (id) {
       result = await pool.query(
-        `UPDATE estoque SET tipo_equipamento = $1, modelo = $2, numero_serie = $3, status = $4, observacoes = $5, data_atualizacao = CURRENT_TIMESTAMP WHERE id = $6 RETURNING *`,
-        [tipo_equipamento, modelo, numero_serie || '', status, observacoes || '', id]
+        `UPDATE estoque SET tipo_equipamento = $1, modelo = $2, numero_serie = $3, status = $4, observacoes = $5, campos_personalizados = $6::jsonb, data_atualizacao = CURRENT_TIMESTAMP WHERE id = $7 RETURNING *`,
+        [tipo_equipamento, modelo, numero_serie || '', status, observacoes || '', JSON.stringify(camposValidados.valores), id]
       );
     } else {
       result = await pool.query(
-        `INSERT INTO estoque (tipo_equipamento, modelo, numero_serie, status, observacoes) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-        [tipo_equipamento, modelo, numero_serie || '', status, observacoes || '']
+        `INSERT INTO estoque (tipo_equipamento, modelo, numero_serie, status, observacoes, campos_personalizados) VALUES ($1, $2, $3, $4, $5, $6::jsonb) RETURNING *`,
+        [tipo_equipamento, modelo, numero_serie || '', status, observacoes || '', JSON.stringify(camposValidados.valores)]
       );
     }
     res.json(result.rows[0]);
@@ -195,5 +572,13 @@ app.post('/api/notes', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+if (require.main === module) {
+  app.use(express.static(path.join(__dirname, '..')));
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, () => {
+    console.log(`Aplicação disponível em http://localhost:${port}`);
+  });
+}
 
 module.exports = app;
