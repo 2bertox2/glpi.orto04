@@ -77,7 +77,7 @@
             <tr class="text-gray-500 text-xs uppercase tracking-wider">
               <th class="text-left py-3 px-6 w-[120px]">Endereço IP</th>
               <th class="text-left py-3 px-6 w-[150px]">Tipo / Categoria</th>
-              <th class="text-left py-3 px-6 w-[130px]">Situação do IP</th>
+              <th class="text-left py-3 px-6 w-[130px]">Status</th>
               <th class="text-left py-3 px-6 w-[180px]">Usuário / Responsável</th>
               <th class="text-left py-3 px-6 w-[150px]">Local</th>
               <th class="text-left py-3 px-6 w-[180px]">Detalhes Técnicos</th>
@@ -639,6 +639,11 @@
       desativado: 'Desativado',
       reservado: 'Reservado'
     };
+    const CORES_SITUACAO_IP = {
+      ativo: 'text-green-400',
+      desativado: 'text-red-400',
+      reservado: 'text-yellow-400'
+    };
 
     window.gerenciarCamposEstoque = function(tipo) {
       const tipoConfigurado = TIPOS_ESTOQUE.find(item => item.valor === tipo);
@@ -1197,7 +1202,7 @@
           <tr class="ip-row border-b border-[#21262d]" onclick="abrirModalIp(${i})">
             <td class="py-3 px-6 mono text-gray-200">${ip}</td>
             <td class="py-3 px-6 font-semibold text-xs" style="color:${corStatus}">${rotuloSeguro}</td>
-            <td class="py-3 px-6 text-xs text-gray-300">${escaparHtml(ROTULOS_SITUACAO_IP[situacaoIp] || '—')}</td>
+            <td class="py-3 px-6 text-xs font-semibold ${CORES_SITUACAO_IP[situacaoIp] || 'text-gray-300'}">${escaparHtml(ROTULOS_SITUACAO_IP[situacaoIp] || '—')}</td>
             <td class="py-3 px-6 text-gray-300">${usuario || '<span class="text-gray-600">—</span>'}</td>
             <td class="py-3 px-6 text-gray-400 text-sm">${local || '<span class="text-gray-600">—</span>'}</td>
             <td class="py-3 px-6 text-gray-400 mono text-xs">${detalhes}</td>
