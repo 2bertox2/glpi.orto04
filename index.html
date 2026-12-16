@@ -25,8 +25,10 @@
         <i data-lucide="shield-check" class="w-8 h-8 text-white"></i>
       </div>
       <h2 class="text-2xl font-bold text-white mb-2">Acesso Restrito TI</h2>
-      <input id="password-input" type="password" placeholder="Senha de acesso" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-4 py-3 text-center text-white focus:outline-none focus:border-[#238636] mb-4">
-      <button onclick="fazerLogin()" class="w-full bg-[#238636] hover:bg-[#2ea043] text-white font-semibold py-3 rounded-lg transition">Entrar no Sistema</button>
+      <form autocomplete="off" onsubmit="fazerLogin(event)">
+        <input id="password-input" name="access-code" type="password" autocomplete="new-password" enterkeyhint="go" required placeholder="Senha de acesso" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-4 py-3 text-center text-white focus:outline-none focus:border-[#238636] mb-4">
+        <button type="submit" class="w-full bg-[#238636] hover:bg-[#2ea043] text-white font-semibold py-3 rounded-lg transition">Continuar</button>
+      </form>
       <p id="login-error" class="text-red-500 text-sm mt-3 hidden">Senha incorreta. Acesso negado.</p>
     </div>
   </div>
@@ -59,7 +61,7 @@
       <div class="px-6 py-3 bg-[#161b22] border-b border-[#30363d] flex items-center gap-4 flex-shrink-0">
         <div class="relative flex-1 max-w-md">
           <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
-          <input id="search-ip" type="text" oninput="renderizarIps()" placeholder="Buscar IP, usuário, local..." class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-[#238636]">
+          <input id="search-ip" type="text" autocomplete="off" oninput="renderizarIps()" placeholder="Buscar IP, usuário, local..." class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-[#238636]">
         </div>
       </div>
 
@@ -99,11 +101,11 @@
             </button>
           </div>
           <div class="flex flex-wrap gap-3 mb-4">
-            <input id="filtro-busca-estoque" type="search" oninput="renderizarEstoque()" placeholder="Buscar nos dados do estoque..." class="min-w-[220px] flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
-            <select id="filtro-tipo-estoque" onchange="atualizarFiltrosEstoque()" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <input id="filtro-busca-estoque" type="search" autocomplete="off" oninput="renderizarEstoque()" placeholder="Buscar nos dados do estoque..." class="min-w-[220px] flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <select id="filtro-tipo-estoque" autocomplete="off" onchange="atualizarFiltrosEstoque()" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
               <option value="all">Todos os tipos</option>
             </select>
-            <select id="filtro-status-estoque" onchange="renderizarEstoque()" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <select id="filtro-status-estoque" autocomplete="off" onchange="renderizarEstoque()" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
               <option value="all">Todos os status</option>
               <option value="em_estoque">Em Estoque</option>
               <option value="em_uso">Em Uso</option>
@@ -175,8 +177,8 @@
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-white">Tipos de Equipamento</h2>
           </div>
-          <form class="flex gap-2 mb-3" onsubmit="adicionarTipoEstoque(event)">
-            <input id="novo-tipo-estoque" type="text" maxlength="80" placeholder="Ex: Access Point" class="min-w-0 flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <form autocomplete="off" class="flex gap-2 mb-3" onsubmit="adicionarTipoEstoque(event)">
+            <input id="novo-tipo-estoque" type="text" autocomplete="off" maxlength="80" placeholder="Ex: Access Point" class="min-w-0 flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
             <button type="submit" class="bg-[#238636] hover:bg-[#2ea043] text-white px-3 py-2 rounded-lg text-sm font-medium">Adicionar</button>
           </form>
           <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
@@ -197,8 +199,8 @@
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-white">Categorias do Mapa de IPs</h2>
           </div>
-          <form class="flex gap-2 mb-3" onsubmit="adicionarStatusIp(event)">
-            <input id="novo-status-ip" type="text" maxlength="80" placeholder="Ex: Câmera IP" class="min-w-0 flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <form autocomplete="off" class="flex gap-2 mb-3" onsubmit="adicionarStatusIp(event)">
+            <input id="novo-status-ip" type="text" autocomplete="off" maxlength="80" placeholder="Ex: Câmera IP" class="min-w-0 flex-1 bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
             <button type="submit" class="bg-[#238636] hover:bg-[#2ea043] text-white px-3 py-2 rounded-lg text-sm font-medium">Adicionar</button>
           </form>
           <div class="bg-[#161b22] border border-[#30363d] rounded-lg overflow-hidden">
@@ -227,7 +229,7 @@
             <i data-lucide="save" class="w-4 h-4"></i> Salvar Anotações
           </button>
         </div>
-        <textarea id="notepad-area" class="flex-1 w-full bg-[#161b22] border border-[#30363d] rounded-lg p-4 text-gray-200 focus:outline-none focus:border-[#238636] resize-none"></textarea>
+        <textarea id="notepad-area" autocomplete="off" class="flex-1 w-full bg-[#161b22] border border-[#30363d] rounded-lg p-4 text-gray-200 focus:outline-none focus:border-[#238636] resize-none"></textarea>
       </div>
     </div>
   </div>
@@ -245,25 +247,25 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Status</label>
-          <select id="modal-status" onchange="processarCamposModalIp()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
+          <select id="modal-status" autocomplete="off" onchange="processarCamposModalIp()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
         </div>
         <div id="field-usuario" class="hidden">
           <label class="block text-xs text-gray-400 mb-1">Usuário / Responsável</label>
-          <input id="modal-usuario" type="text" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="modal-usuario" type="text" autocomplete="off" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div id="field-local" class="hidden">
           <label class="block text-xs text-gray-400 mb-1">Local / Setor</label>
-          <input id="modal-local" type="text" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="modal-local" type="text" autocomplete="off" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div id="section-terminal" class="hidden p-3 bg-[#0d1117] border border-[#30363d] rounded-lg space-y-3">
           <p class="text-xs text-gray-500 uppercase font-semibold">Detalhes do Terminal</p>
           <div>
             <label class="block text-xs text-gray-400 mb-1">Modelo do Terminal</label>
-            <select id="modal-modelo-terminal" class="w-full bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
+            <select id="modal-modelo-terminal" autocomplete="off" class="w-full bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
           </div>
           <div>
             <label class="block text-xs text-gray-400 mb-1">Servidor Alocado (Conexão)</label>
-            <select id="modal-servidor-alvo" class="w-full bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
+            <select id="modal-servidor-alvo" autocomplete="off" class="w-full bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
           </div>
         </div>
         <div id="section-servidor" class="hidden p-3 bg-[#0d1117] border border-[#30363d] rounded-lg">
@@ -271,7 +273,7 @@
         </div>
         <div id="field-observacao" class="hidden">
           <label class="block text-xs text-gray-400 mb-1">Observações Gerais</label>
-          <textarea id="modal-obs" rows="3" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636] resize-none"></textarea>
+          <textarea id="modal-obs" autocomplete="off" rows="3" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636] resize-none"></textarea>
         </div>
       </div>
       <div class="flex gap-3 mt-6">
@@ -291,11 +293,11 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Nome do Servidor</label>
-          <input id="add-server-nome" type="text" placeholder="Ex: Servidor 2016" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="add-server-nome" type="text" autocomplete="off" placeholder="Ex: Servidor 2016" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Descrição</label>
-          <input id="add-server-desc" type="text" placeholder="Ex: Servidor de Sistemas" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="add-server-desc" type="text" autocomplete="off" placeholder="Ex: Servidor de Sistemas" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <button onclick="salvarServidorGlobal(this)" class="w-full bg-[#238636] hover:bg-[#2ea043] text-white font-medium py-2 rounded-lg text-sm transition mt-2">Salvar no Catálogo</button>
       </div>
@@ -312,11 +314,11 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Nome do Modelo</label>
-          <input id="add-model-nome" type="text" placeholder="Ex: L300.2" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="add-model-nome" type="text" autocomplete="off" placeholder="Ex: L300.2" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Descrição</label>
-          <input id="add-model-desc" type="text" placeholder="Ex: Sem suporte ao 2016" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="add-model-desc" type="text" autocomplete="off" placeholder="Ex: Sem suporte ao 2016" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <button onclick="salvarModeloGlobal(this)" class="w-full bg-[#238636] hover:bg-[#2ea043] text-white font-medium py-2 rounded-lg text-sm transition mt-2">Salvar Modelo</button>
       </div>
@@ -330,14 +332,14 @@
         <h2 class="text-lg font-semibold text-white">Campos de <span id="campos-estoque-tipo-titulo"></span></h2>
         <button onclick="fecharModal('modal-campos-estoque')" class="text-gray-500 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <form class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5" onsubmit="adicionarCampoEstoque(event)">
+      <form autocomplete="off" class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5" onsubmit="adicionarCampoEstoque(event)">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Nome do campo</label>
-          <input id="novo-campo-estoque-nome" type="text" maxlength="80" required placeholder="Ex: Patrimônio" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="novo-campo-estoque-nome" type="text" autocomplete="off" maxlength="80" required placeholder="Ex: Patrimônio" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Tipo de campo</label>
-          <select id="novo-campo-estoque-tipo" onchange="atualizarOpcoesNovoCampo()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <select id="novo-campo-estoque-tipo" autocomplete="off" onchange="atualizarOpcoesNovoCampo()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
             <option value="texto">Texto</option>
             <option value="numero">Número</option>
             <option value="data">Data</option>
@@ -346,10 +348,10 @@
         </div>
         <div id="novo-campo-estoque-opcoes-container" class="hidden md:col-span-2">
           <label class="block text-xs text-gray-400 mb-1">Opções (separadas por vírgula)</label>
-          <input id="novo-campo-estoque-opcoes" type="text" placeholder="Ex: Windows 11, Linux, Outro" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="novo-campo-estoque-opcoes" type="text" autocomplete="off" placeholder="Ex: Windows 11, Linux, Outro" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <label class="flex items-center gap-2 text-sm text-gray-300">
-          <input id="novo-campo-estoque-obrigatorio" type="checkbox" class="accent-[#238636]">
+          <input id="novo-campo-estoque-obrigatorio" type="checkbox" autocomplete="off" class="accent-[#238636]">
           Campo obrigatório
         </label>
         <div class="md:col-span-2 flex justify-end">
@@ -383,20 +385,20 @@
       <div class="space-y-4">
         <div>
           <label class="block text-xs text-gray-400 mb-1">Tipo de Equipamento</label>
-          <select id="estoque-tipo" onchange="atualizarCamposEstoqueModal()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
+          <select id="estoque-tipo" autocomplete="off" onchange="atualizarCamposEstoqueModal()" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]"></select>
         </div>
         <div id="estoque-campos-personalizados" class="space-y-4"></div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Modelo</label>
-          <input id="estoque-modelo" type="text" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="estoque-modelo" type="text" autocomplete="off" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Número de Série (S/N)</label>
-          <input id="estoque-sn" type="text" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <input id="estoque-sn" type="text" autocomplete="off" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Status</label>
-          <select id="estoque-status" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+          <select id="estoque-status" autocomplete="off" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
             <option value="em_estoque">Em Estoque (Livre)</option>
             <option value="em_uso">Em Uso na Rede</option>
             <option value="manutencao">Em Manutenção</option>
@@ -405,7 +407,7 @@
         </div>
         <div>
           <label class="block text-xs text-gray-400 mb-1">Observações</label>
-          <textarea id="estoque-obs" rows="2" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636] resize-none"></textarea>
+          <textarea id="estoque-obs" autocomplete="off" rows="2" class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636] resize-none"></textarea>
         </div>
         <button onclick="salvarEstoque(this)" class="w-full bg-[#238636] hover:bg-[#2ea043] text-white font-medium py-2 rounded-lg text-sm transition mt-2">Salvar Equipamento</button>
       </div>
@@ -458,7 +460,8 @@
       setTimeout(() => toast.classList.add('hidden'), 5000);
     }
 
-    window.fazerLogin = function() {
+    window.fazerLogin = function(event) {
+      if (event) event.preventDefault();
       const pass = document.getElementById('password-input').value;
       if (pass === 'orto0421@') {
         AUTH_TOKEN = pass;
@@ -880,7 +883,7 @@
         ? obterCamposTipoEstoque(tipo.valor).filter(campo => campo.tipo === 'opcao')
         : [];
       container.innerHTML = filtros.map(campo => `
-        <select data-campo="${escaparHtml(campo.id)}" onchange="renderizarEstoque()" aria-label="Filtrar por ${escaparHtml(campo.nome)}" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+        <select autocomplete="off" data-campo="${escaparHtml(campo.id)}" onchange="renderizarEstoque()" aria-label="Filtrar por ${escaparHtml(campo.nome)}" class="bg-[#161b22] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
           <option value="">Todos: ${escaparHtml(campo.nome)}</option>
           ${campo.opcoes.map(opcao => `<option value="${escaparHtml(opcao)}">${escaparHtml(opcao)}</option>`).join('')}
         </select>
@@ -1006,13 +1009,13 @@
         let control;
         if (campo.tipo === 'opcao') {
           control = `
-            <select id="estoque-campo-${escaparHtml(campo.id)}" ${campo.obrigatorio ? 'required' : ''} class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
+            <select id="estoque-campo-${escaparHtml(campo.id)}" autocomplete="off" ${campo.obrigatorio ? 'required' : ''} class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">
               <option value="">Selecione...</option>
               ${campo.opcoes.map(opcao => `<option value="${escaparHtml(opcao)}" ${String(value) === opcao ? 'selected' : ''}>${escaparHtml(opcao)}</option>`).join('')}
             </select>`;
         } else {
           const inputType = campo.tipo === 'numero' ? 'number' : campo.tipo === 'data' ? 'date' : 'text';
-          control = `<input id="estoque-campo-${escaparHtml(campo.id)}" type="${inputType}" value="${escaparHtml(value)}" ${campo.obrigatorio ? 'required' : ''} ${campo.tipo === 'texto' ? 'maxlength="2000"' : ''} class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">`;
+          control = `<input id="estoque-campo-${escaparHtml(campo.id)}" type="${inputType}" autocomplete="off" value="${escaparHtml(value)}" ${campo.obrigatorio ? 'required' : ''} ${campo.tipo === 'texto' ? 'maxlength="2000"' : ''} class="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#238636]">`;
         }
         return `
           <div>
