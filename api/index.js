@@ -25,7 +25,7 @@ const CONFIGURACOES_PADRAO = {
     'Impressora Simpress', 'Impressora Própria', 'Impressora Zebra',
     'Impressora Híbrida', 'NVR', 'Teclado', 'Mouse',
     'Kit Teclado e Mouse sem Fio', 'Filtro de Linha', 'Outros'
-  ].map(rotulo => ({ valor: criarIdentificador(rotulo), rotulo })),
+  ].map(rotulo => ({ valor: criarIdentificador(rotulo), rotulo, controle_quantidade: false })),
   status_ips: [
     ['livre', 'Livre', '#4ade80'],
     ['servidor', 'Servidor', '#f87171'],
@@ -76,7 +76,10 @@ async function garantirColunaCamposEstoque() {
     prepararCamposEstoquePromise = pool.query(`
       ALTER TABLE estoque
       ADD COLUMN IF NOT EXISTS campos_personalizados JSONB NOT NULL DEFAULT '{}'::jsonb
-    `).catch(error => {
+    `).then(() => pool.query(`
+      ALTER TABLE estoque
+      ADD COLUMN IF NOT EXISTS quantidade INTEGER NOT NULL DEFAULT 1
+    `)).catch(error => {
       prepararCamposEstoquePromise = null;
       throw error;
     });
@@ -190,6 +193,44 @@ app.post('/api/servers', async (req, res) => {
   }
 });
 
+app.put('/api/servers', async (req, res) => {
+  const id = Number(req.body.id);
+  const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
+  const descricao = typeof req.body.descricao === 'string' ? req.body.descricao.trim() : '';
+  if (!Number.isInteger(id) || id < 1 || !nome) {
+    return res.status(400).json({ error: 'Informe um servidor válido.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const atual = await client.query('SELECT nome FROM servidores WHERE id = $1 FOR UPDATE', [id]);
+    if (!atual.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Servidor não encontrado.' });
+    }
+    const duplicado = await client.query('SELECT id FROM servidores WHERE LOWER(nome) = LOWER($1) AND id <> $2', [nome, id]);
+    if (duplicado.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Já existe um servidor com esse nome.' });
+    }
+    const nomeAnterior = atual.rows[0].nome;
+    const result = await client.query(
+      'UPDATE servidores SET nome = $1, descricao = $2 WHERE id = $3 RETURNING *',
+      [nome, descricao, id]
+    );
+    await client.query('UPDATE rede_ips SET servidor_alvo = $1 WHERE servidor_alvo = $2', [nome, nomeAnterior]);
+    await client.query('COMMIT');
+    res.json(result.rows[0]);
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 app.delete('/api/servers', async (req, res) => {
   try {
     await pool.query('DELETE FROM servidores WHERE id = $1', [req.query.id]);
@@ -223,6 +264,44 @@ app.post('/api/models', async (req, res) => {
     res.json(result.rows[0]);
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+app.put('/api/models', async (req, res) => {
+  const id = Number(req.body.id);
+  const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
+  const descricao = typeof req.body.descricao === 'string' ? req.body.descricao.trim() : '';
+  if (!Number.isInteger(id) || id < 1 || !nome) {
+    return res.status(400).json({ error: 'Informe um modelo válido.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const atual = await client.query('SELECT nome FROM modelos_terminal WHERE id = $1 FOR UPDATE', [id]);
+    if (!atual.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Modelo não encontrado.' });
+    }
+    const duplicado = await client.query('SELECT id FROM modelos_terminal WHERE LOWER(nome) = LOWER($1) AND id <> $2', [nome, id]);
+    if (duplicado.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Já existe um modelo com esse nome.' });
+    }
+    const nomeAnterior = atual.rows[0].nome;
+    const result = await client.query(
+      'UPDATE modelos_terminal SET nome = $1, descricao = $2 WHERE id = $3 RETURNING *',
+      [nome, descricao, id]
+    );
+    await client.query('UPDATE rede_ips SET modelo_terminal = $1 WHERE modelo_terminal = $2', [nome, nomeAnterior]);
+    await client.query('COMMIT');
+    res.json(result.rows[0]);
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
   }
 });
 
@@ -311,6 +390,127 @@ app.post('/api/configuracoes/estoque/:tipo/campos', async (req, res) => {
   }
 });
 
+app.put('/api/configuracoes/estoque/:tipo/campos/:campoId', async (req, res) => {
+  const { tipo, campoId } = req.params;
+  const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
+  const tipoCampo = req.body.tipo;
+  const obrigatorio = req.body.obrigatorio === true;
+  const opcoes = Array.isArray(req.body.opcoes)
+    ? req.body.opcoes.map(opcao => typeof opcao === 'string' ? opcao.trim() : '')
+    : [];
+  const tiposPermitidos = ['texto', 'numero', 'data', 'opcao'];
+  if (!nome || nome.length > 80 || !tiposPermitidos.includes(tipoCampo)) {
+    return res.status(400).json({ error: 'Informe um nome válido e um tipo de campo suportado.' });
+  }
+  if (tipoCampo === 'opcao' && (!opcoes.length || opcoes.length > 50 || opcoes.some(opcao => !opcao || opcao.length > 80))) {
+    return res.status(400).json({ error: 'Campos de opção precisam ter de 1 a 50 opções válidas.' });
+  }
+  if (tipoCampo === 'opcao' && new Set(opcoes.map(opcao => opcao.toLowerCase())).size !== opcoes.length) {
+    return res.status(400).json({ error: 'As opções não podem se repetir.' });
+  }
+
+  let client;
+  try {
+    await garantirColunaCamposEstoque();
+    await garantirTabelaConfiguracoes();
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT chave, valor FROM app_configuracoes WHERE chave IN ($1, $2) FOR UPDATE',
+      ['tipos_estoque', 'campos_estoque']
+    );
+    const configuracoes = Object.fromEntries(rows.map(row => [row.chave, row.valor]));
+    const tipoConfigurado = (configuracoes.tipos_estoque || []).find(item => item.valor === tipo);
+    const camposPorTipo = configuracoes.campos_estoque || {};
+    const campos = camposPorTipo[tipo] || [];
+    const indiceCampo = campos.findIndex(campo => campo.id === campoId);
+    if (!tipoConfigurado || indiceCampo < 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Campo personalizado não encontrado.' });
+    }
+    if (campos.some(campo => campo.id !== campoId && campo.nome.toLowerCase() === nome.toLowerCase())) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Já existe um campo com esse nome para este tipo.' });
+    }
+
+    const campoAtualizado = {
+      ...campos[indiceCampo],
+      nome,
+      tipo: tipoCampo,
+      obrigatorio,
+      opcoes: tipoCampo === 'opcao' ? opcoes : []
+    };
+    const equipamentos = await client.query(
+      'SELECT id, campos_personalizados FROM estoque WHERE tipo_equipamento = $1 FOR UPDATE',
+      [tipoConfigurado.rotulo]
+    );
+    const valoresAtualizados = [];
+    for (const equipamento of equipamentos.rows) {
+      const valores = equipamento.campos_personalizados || {};
+      const bruto = valores[campoId];
+      const texto = bruto == null ? '' : String(bruto).trim();
+      if (!texto) {
+        if (obrigatorio) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: `Não é possível tornar "${nome}" obrigatório: há equipamentos sem valor preenchido.` });
+        }
+        valoresAtualizados.push({ id: equipamento.id, valores });
+        continue;
+      }
+
+      let normalizado;
+      if (tipoCampo === 'texto') {
+        if (!['string', 'number'].includes(typeof bruto) || texto.length > 2000) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: `O valor existente de "${nome}" não é compatível com texto.` });
+        }
+        normalizado = texto;
+      } else if (tipoCampo === 'numero') {
+        if (!['string', 'number'].includes(typeof bruto) || !/^-?(?:\d+\.?\d*|\.\d+)$/.test(texto) || !Number.isFinite(Number(texto))) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: `O valor existente de "${nome}" não é compatível com número.` });
+        }
+        normalizado = Number(texto);
+      } else if (tipoCampo === 'data') {
+        const data = new Date(`${texto}T00:00:00.000Z`);
+        if (typeof bruto !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(texto) || Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== texto) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: `O valor existente de "${nome}" não é compatível com data.` });
+        }
+        normalizado = texto;
+      } else {
+        if (typeof bruto !== 'string' || !opcoes.includes(texto)) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: `A nova lista de opções não inclui todos os valores existentes de "${nome}".` });
+        }
+        normalizado = texto;
+      }
+      valores[campoId] = normalizado;
+      valoresAtualizados.push({ id: equipamento.id, valores });
+    }
+
+    campos[indiceCampo] = campoAtualizado;
+    camposPorTipo[tipo] = campos;
+    await client.query(
+      'UPDATE app_configuracoes SET valor = $1::jsonb WHERE chave = $2',
+      [JSON.stringify(camposPorTipo), 'campos_estoque']
+    );
+    for (const equipamento of valoresAtualizados) {
+      await client.query(
+        'UPDATE estoque SET campos_personalizados = $1::jsonb WHERE id = $2',
+        [JSON.stringify(equipamento.valores), equipamento.id]
+      );
+    }
+    await client.query('COMMIT');
+    res.json(campoAtualizado);
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 app.delete('/api/configuracoes/estoque/:tipo/campos/:campoId', async (req, res) => {
   const { tipo, campoId } = req.params;
   let client;
@@ -364,6 +564,7 @@ app.post('/api/configuracoes/:chave', async (req, res) => {
   }
 
   const item = { valor: criarIdentificador(rotulo), rotulo };
+  if (!isStatusIp) item.controle_quantidade = req.body.controle_quantidade === true;
   if (!item.valor) {
     return res.status(400).json({ error: 'O nome precisa conter letras ou números.' });
   }
@@ -396,6 +597,77 @@ app.post('/api/configuracoes/:chave', async (req, res) => {
     );
     await client.query('COMMIT');
     res.status(201).json(item);
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    res.status(500).json({ error: error.message });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+app.put('/api/configuracoes/:chave', async (req, res) => {
+  const { chave } = req.params;
+  const isStatusIp = chave === 'status_ips';
+  if (!isStatusIp && chave !== 'tipos_estoque') {
+    return res.status(404).json({ error: 'Configuração não encontrada.' });
+  }
+  const valor = typeof req.body.valor === 'string' ? req.body.valor : '';
+  const rotulo = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
+  if (!valor || !rotulo || rotulo.length > 80) {
+    return res.status(400).json({ error: 'Informe um cadastro e um nome com até 80 caracteres.' });
+  }
+
+  let client;
+  try {
+    if (!isStatusIp) await garantirColunaCamposEstoque();
+    await garantirTabelaConfiguracoes();
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(
+      'SELECT valor FROM app_configuracoes WHERE chave = $1 FOR UPDATE',
+      [chave]
+    );
+    const items = result.rows[0] && result.rows[0].valor;
+    const item = (items || []).find(current => current.valor === valor);
+    if (!item) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Cadastro não encontrado.' });
+    }
+    if (items.some(current => current.valor !== valor && current.rotulo.toLowerCase() === rotulo.toLowerCase())) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Já existe uma opção com esse nome.' });
+    }
+
+    const rotuloAnterior = item.rotulo;
+    if (!isStatusIp) {
+      const controlaQuantidade = typeof req.body.controle_quantidade === 'boolean'
+        ? req.body.controle_quantidade
+        : item.controle_quantidade === true;
+      if (item.controle_quantidade === true && !controlaQuantidade) {
+        const quantidadeEmLote = await client.query(
+          'SELECT COUNT(*) FROM estoque WHERE tipo_equipamento = $1 AND quantidade > 1',
+          [rotuloAnterior]
+        );
+        if (Number(quantidadeEmLote.rows[0].count) > 0) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'Reduza para 1 a quantidade dos equipamentos cadastrados antes de alterar este tipo para controle unitário.' });
+        }
+      }
+      item.controle_quantidade = controlaQuantidade;
+    }
+    item.rotulo = rotulo;
+    await client.query(
+      'UPDATE app_configuracoes SET valor = $1::jsonb WHERE chave = $2',
+      [JSON.stringify(items), chave]
+    );
+    if (!isStatusIp) {
+      await client.query(
+        'UPDATE estoque SET tipo_equipamento = $1 WHERE tipo_equipamento = $2',
+        [rotulo, rotuloAnterior]
+      );
+    }
+    await client.query('COMMIT');
+    res.json(item);
   } catch (error) {
     if (client) await client.query('ROLLBACK');
     res.status(500).json({ error: error.message });
@@ -484,6 +756,18 @@ app.post('/api/estoque', async (req, res) => {
   try {
     const { id, tipo_equipamento, modelo, numero_serie, status, observacoes, campos_personalizados } = req.body;
     await garantirColunaCamposEstoque();
+    await garantirTabelaConfiguracoes();
+    const configuracoes = await pool.query(
+      'SELECT valor FROM app_configuracoes WHERE chave = $1',
+      ['tipos_estoque']
+    );
+    const tipoConfigurado = (configuracoes.rows[0] && configuracoes.rows[0].valor || [])
+      .find(tipo => tipo.rotulo === tipo_equipamento);
+    const controlaQuantidade = tipoConfigurado && tipoConfigurado.controle_quantidade === true;
+    const quantidade = controlaQuantidade ? Number(req.body.quantidade) : 1;
+    if (controlaQuantidade && (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > 2147483647)) {
+      return res.status(400).json({ error: 'Informe uma quantidade inteira maior que zero.' });
+    }
     let valoresCampos = campos_personalizados;
     if (valoresCampos === undefined && id) {
       const atual = await pool.query(
@@ -500,13 +784,13 @@ app.post('/api/estoque', async (req, res) => {
     let result;
     if (id) {
       result = await pool.query(
-        `UPDATE estoque SET tipo_equipamento = $1, modelo = $2, numero_serie = $3, status = $4, observacoes = $5, campos_personalizados = $6::jsonb, data_atualizacao = CURRENT_TIMESTAMP WHERE id = $7 RETURNING *`,
-        [tipo_equipamento, modelo, numero_serie || '', status, observacoes || '', JSON.stringify(camposValidados.valores), id]
+        `UPDATE estoque SET tipo_equipamento = $1, modelo = $2, numero_serie = $3, quantidade = $4, status = $5, observacoes = $6, campos_personalizados = $7::jsonb, data_atualizacao = CURRENT_TIMESTAMP WHERE id = $8 RETURNING *`,
+        [tipo_equipamento, modelo, numero_serie || '', quantidade, status, observacoes || '', JSON.stringify(camposValidados.valores), id]
       );
     } else {
       result = await pool.query(
-        `INSERT INTO estoque (tipo_equipamento, modelo, numero_serie, status, observacoes, campos_personalizados) VALUES ($1, $2, $3, $4, $5, $6::jsonb) RETURNING *`,
-        [tipo_equipamento, modelo, numero_serie || '', status, observacoes || '', JSON.stringify(camposValidados.valores)]
+        `INSERT INTO estoque (tipo_equipamento, modelo, numero_serie, quantidade, status, observacoes, campos_personalizados) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) RETURNING *`,
+        [tipo_equipamento, modelo, numero_serie || '', quantidade, status, observacoes || '', JSON.stringify(camposValidados.valores)]
       );
     }
     res.json(result.rows[0]);
